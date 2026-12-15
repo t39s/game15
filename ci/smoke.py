@@ -155,6 +155,30 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.get_by_role("button", name="В конец").tap()
             assert board(page, "#board .cell") == [*range(1,16),0]
             print(f"Hard board: verified solution in {count} moves")
+            # A seeded one-move board with start distance 4 is at 75% progress.
+            # At the equator x=170 is in shadow for the linear boundary, but
+            # would be illuminated by the previous cosine boundary.
+            moon_ctx = browser.new_context(viewport={"width":375,"height":667}, is_mobile=True, has_touch=True, reduced_motion="reduce")
+            moon_page = moon_ctx.new_page()
+            moon_page.add_init_script("""localStorage.setItem('game15.lunar.v1', JSON.stringify({
+                version: 1, board: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,0,15], openingDistance:4
+            }));""")
+            assert moon_page.goto(url + "/").ok
+            expect(moon_page.locator("main footer")).to_have_text("Версия 0.2.0-rc.5")
+            moon_page.wait_for_function("""() => document.querySelector('#moon').getContext('2d').getImageData(238,425,1,1).data[3] === 255""")
+            shadows = moon_page.evaluate("""async () => {
+                const shown = document.querySelector('#moon');
+                const photo = new Image();
+                photo.src = 'moon.webp';
+                await photo.decode();
+                const target = document.createElement('canvas');
+                target.width = target.height = shown.width;
+                target.getContext('2d').drawImage(photo,0,0,shown.width,shown.height);
+                const brightness = (canvas,x) => [...canvas.getContext('2d').getImageData(x,425,1,1).data].slice(0,3).reduce((a,b)=>a+b,0);
+                return [170,238].map(x => brightness(shown,x) / Math.max(1,brightness(target,x)));
+            }""")
+            assert shadows[0] < 0.55 and shadows[1] > 0.9, shadows
+            moon_ctx.close()
             assert not errors, errors
             browser.close()
     finally:
