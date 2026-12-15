@@ -26,6 +26,7 @@ button{font:600 1.0625rem/1.25 -apple-system,Arial,sans-serif;justify-content:ce
 .tile{border-radius:12px;padding:0;min-height:0;min-width:0;font-weight:500;font-variant-numeric:tabular-nums;overflow:visible}
 .tile:disabled{opacity:1;cursor:default}
 #notice:empty{display:none}
+.game-version{margin-top:8px;color:#d5d6e1}
 dialog{color:inherit;max-width:335px;width:calc(100% - 40px);max-height:min(90dvh, var(--height,100dvh) - var(--y) - 16px);overflow:auto;overscroll-behavior:contain;border:0;border-radius:20px;padding:20px}
 dialog::backdrop{background:#0b152a80}
 html:has(dialog[open]){overflow:hidden}
@@ -135,6 +136,7 @@ dialog { background: #20212b; }
 </div>
 <button id="new">Новая игра</button>
 <p id="notice" role="status"></p>
+<footer class="game-version"><small>Версия 0.1.1</small></footer>
 </main>
 <dialog id="rules" aria-labelledby="how"><h2 id="how">Правила игры</h2>
 <p>Расположите плитки с числами от 1 до 15 по порядку, слева направо и сверху вниз. Оставьте нижнюю правую клетку пустой.</p>
