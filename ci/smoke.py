@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0-rc.6"
+            release = "Версия 0.3.0-rc.7"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -166,7 +166,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.locator("#explain summary").tap()
             expect(page.locator("#tip")).to_be_visible()
             page.locator("#results summary").tap()
-            expect(page.locator("#record")).to_be_visible()
+            expect(page.locator("#progress")).to_have_text("0 / 17")
+            expect(page.locator("#record")).to_be_hidden()
+            expect(page.locator("#results")).not_to_contain_text("Лишних ходов")
             old_exercise = page.locator("#exercise").input_value()
             old_remaining = int(page.locator("#remaining").inner_text())
             page.get_by_role("button", name="Подсказка", exact=True).tap()
@@ -197,6 +199,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.reload()
             expect(page.locator("#progress")).to_have_text("1 / 17")
             expect(page.locator("#remaining")).to_have_text("0")
+            page.locator("#results summary").tap()
+            expect(page.locator("#record")).to_have_text("Это упражнение: с помощью")
+            expect(page.locator("#clearProgress")).to_be_visible()
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            page.locator("#clearProgress").tap()
+            expect(page.locator("#progress")).to_have_text("1 / 17")
             expect(page.locator(".controls #next")).to_be_visible()
             page.tap("#next")
             expect(page.locator("#exercise")).to_have_value("1")
