@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0-rc.1"
+            release = "Версия 0.3.0-rc.2"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -94,6 +94,32 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 page.reload()
                 expect(page.locator("main")).to_have_class("face " + css)
                 assert board(page, "#grid > *") == current
+                # The solver reads the same theme without touching the game.
+                family = page.locator("main").evaluate("el => getComputedStyle(el).fontFamily.split(',')[0]")
+                with page.expect_navigation():
+                    menu().get_by_role("link", name="Решатель задач").tap()
+                expect(page.locator("html")).to_have_attribute("data-theme", name)
+                assert page.locator("h1").evaluate("el => getComputedStyle(el).fontFamily.split(',')[0]") == family
+                assert board(page, "#board .cell") == current
+                page.goto(url + "/solver.html#task=" + one)
+                page.tap("#solve")
+                expect(page.locator("#count")).to_have_text("Ход 0 из 1", timeout=10000)
+                expect(page.locator("#cue")).to_have_attribute("aria-label", "Плитка 15 влево")
+                field = page.locator("#board").bounding_box()
+                meter = page.locator("#meter").bounding_box()
+                if name == "poster":
+                    assert meter["y"] + meter["height"] <= field["y"]
+                else:
+                    assert field["y"] + field["height"] <= meter["y"]
+                assert page.locator("footer").evaluate("el => el.getBoundingClientRect().bottom <= innerHeight")
+                assert page.locator("nav button").evaluate_all(
+                    "buttons => buttons.length === 5 && buttons.every(b => Math.min(b.offsetHeight,b.offsetWidth)>=44)")
+                page.tap("#last")
+                expect(page.locator("#cue")).to_be_hidden()
+                assert board(page, "#board .cell") == [*range(1,16),0]
+                with page.expect_navigation():
+                    page.get_by_role("link", name="К игре").tap()
+                assert board(page, "#grid > *") == current
                 active = name
             page.set_viewport_size({"width":375,"height":667})
             with page.expect_navigation():
@@ -143,7 +169,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
             assert page.goto(url + "/solver.html").ok
             expect(page.get_by_role("group", name="Полная Луна")).to_be_visible()
-            assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgb(199, 208, 217)"
+            assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgb(250, 249, 244)"
             expect(page.get_by_role("button", name="Заменить задачу")).to_be_hidden()
             expect(page.locator("#task-input")).to_be_hidden()
             page.get_by_role("button", name="Вставить задачу").tap()
@@ -180,7 +206,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 assert actual[3] == lit[3] == 255
                 assert all(abs(actual[i] - (gray[i] * 0.9 + lit[i] * 0.1)) <= 2 for i in range(3)), (actual, lit)
                 assert actual[:3] != gray and actual[:3] != lit[:3]
-            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.75)"
+            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(255, 254, 250, 0.72)"
             assert hole.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
             assert hole.evaluate("(el) => getComputedStyle(el).boxShadow") == "none"
             assert normal.evaluate("(e) => getComputedStyle(e).opacity") == "1"
@@ -188,7 +214,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.clock.pause_at(page.evaluate("new Date(Date.now()+2000).toISOString()"))
             page.locator("#next").evaluate("(el) => el.click()")
             assert highlighted.inner_text() == "15"
-            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.75)"
+            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgb(220, 48, 19)"
             assert highlighted.evaluate("(e) => getComputedStyle(e).opacity") == "1"
             page.clock.run_for(499)
             assert page.locator("#count").inner_text() == "Ход 0 из 1"
@@ -214,6 +240,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert board(page, "#board .cell") == [*range(1,16),0]
             page.clock.pause_at(page.evaluate("new Date(Date.now()+2000).toISOString()"))
             page.locator("#prev").evaluate("(el) => el.click()")
+            expect(page.locator("#cue")).to_have_attribute("aria-label", "Плитка 15 вправо")
             assert highlighted.inner_text() == "15"
             page.clock.run_for(499)
             assert page.locator("#count").inner_text() == "Решено · 1 ход"
@@ -242,8 +269,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.goto(url + "/solver.html#task=1,2,3,4,5,6,7,8,9,10,0,12,13,14,11,15")
             page.get_by_role("button", name="Найти решение").tap()
             expect(page.get_by_text("Ход 0 из 2", exact=True)).to_be_visible(timeout=10000)
+            expect(page.locator("#cue")).to_have_attribute("aria-label", "Плитка 11 вверх")
             page.get_by_role("button", name="Следующий ход").tap()
             expect(page.get_by_text("Ход 1 из 2", exact=True)).to_be_visible()
+            expect(page.locator("#cue")).to_have_attribute("aria-label", "Плитка 15 влево")
             split = page.locator("#moon").evaluate("""el => {
                 const paint = el.getContext('2d');
                 return [90,176,180,184,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
@@ -324,4 +353,4 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             browser.close()
     finally:
         server.shutdown()
-print("Mobile smoke passed: themes, layout, restart, menu, rules, trainer, transfer, persistence, paste, validation, cancel and replay")
+print("Mobile smoke passed: game and solver themes, directional cues, layout, restart, menu, rules, trainer, transfer, persistence, paste, validation, cancel and replay")
