@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.2.2-rc.1"
+            release = "Версия 0.2.2-rc.2"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -165,7 +165,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert highlighted.inner_text() == "15"
             assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.75)"
             assert highlighted.evaluate("(e) => getComputedStyle(e).opacity") == "1"
-            page.clock.run_for(299)
+            page.clock.run_for(499)
             assert page.locator("#count").inner_text() == "Ход 0 из 1"
             assert highlighted.inner_text() == "15"
             page.clock.run_for(1)
@@ -190,7 +190,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.clock.pause_at(page.evaluate("new Date(Date.now()+2000).toISOString()"))
             page.locator("#prev").evaluate("(el) => el.click()")
             assert highlighted.inner_text() == "15"
-            page.clock.run_for(299)
+            page.clock.run_for(499)
             assert page.locator("#count").inner_text() == "Решено · 1 ход"
             page.clock.run_for(1)
             assert page.locator("#count").inner_text() == "Ход 0 из 1"
