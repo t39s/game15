@@ -68,9 +68,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 page.get_by_role("link", name="К игре").tap()
             assert board(page, "#grid > *") == current
 
+            page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
             assert page.goto(url + "/solver.html").ok
             expect(page.get_by_role("group", name="Полная Луна")).to_be_visible()
+            assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgb(199, 208, 217)"
+            expect(page.get_by_role("button", name="Заменить задачу")).to_be_hidden()
+            expect(page.locator("#task-input")).to_be_hidden()
+            page.get_by_role("button", name="Вставить задачу").tap()
             expect(page.locator("#task-input")).to_be_visible()
+            expect(page.get_by_text("Нажми и удерживай поле", exact=False)).to_be_visible()
             expect(page.get_by_role("button", name="Найти решение")).to_be_hidden()
             assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
             # Exercise the standard browser paste event, without granting clipboard access.
@@ -84,6 +90,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert page.url.endswith("#task=" + one)
             page.get_by_role("button", name="Найти решение").tap()
             expect(page.get_by_text("Ход 0 из 1")).to_be_visible(timeout=10000)
+            assert page.locator("#count").bounding_box()["y"] < page.locator("#play").bounding_box()["y"]
+            assert page.locator("#replace").bounding_box()["y"] > page.locator("#play").bounding_box()["y"]
+            assert page.locator("#replace").bounding_box()["y"] + page.locator("#replace").bounding_box()["height"] <= 667
+            assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
+            expect(page.locator("#board .lit")).to_have_text("15")
             page.get_by_role("button", name="Следующий ход").tap()
             expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible()
             assert board(page, "#board .cell") == [*range(1,16),0]
@@ -91,6 +102,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert board(page, "#board .cell") == list(map(int,one.split(",")))
             page.get_by_role("button", name="Воспроизвести").tap()
             expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible(timeout=3500)
+
+            page.get_by_role("button", name="Повторить сначала").tap()
+            page.get_by_role("button", name="Заменить задачу").tap()
+            expect(page.get_by_role("group", name="Полная Луна")).to_be_visible()
+            expect(page.locator("#paste")).to_be_focused()
+            expect(page.locator("#replay")).to_be_hidden()
+            assert page.url.endswith("/solver.html")
+            page.reload()
+            expect(page.locator("#empty-title")).to_be_visible()
 
             page.goto(url + "/solver.html#task=" + one.replace("14,0","13,0"))
             expect(page.get_by_text("Числа не должны повторяться.", exact=False)).to_be_visible()
@@ -105,6 +125,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.get_by_role("button", name="Найти решение").tap()
             page.get_by_role("button", name="Отменить").tap()
             expect(page.get_by_text("Поиск отменён.")).to_be_visible()
+            page.get_by_role("button", name="Найти решение").tap()
+            page.get_by_role("button", name="Заменить задачу").tap()
+            expect(page.locator("#search-box")).to_be_hidden()
+            expect(page.locator("#empty-title")).to_be_visible()
+            page.goto(url + "/solver.html#task=" + hard)
             page.get_by_role("button", name="Найти решение").tap()
             expect(page.get_by_text(re.compile(r"Ход 0 из \d+"))).to_be_visible(timeout=45000)
             count = int(page.locator("#count").inner_text().rsplit(" ",1)[-1])
