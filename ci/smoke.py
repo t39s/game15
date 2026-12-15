@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.2.1-rc.2"
+            release = "Версия 0.2.1-rc.3"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -75,6 +75,35 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 menu().get_by_role("link", name="Тренажер навыков").tap()
             assert page.url.endswith("/trainer.html")
             expect(page.locator("main footer")).to_have_text(release)
+            expect(page.get_by_role("heading", name="Тренажёр навыков", level=1)).to_be_visible()
+            expect(page.locator("#board .tile")).to_have_count(16)
+            assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
+            assert page.locator("#hint").bounding_box()["y"] + page.locator("#hint").bounding_box()["height"] <= 667
+            assert page.locator("#hint").bounding_box()["height"] >= 44
+            assert page.locator("#step").bounding_box()["height"] >= 44
+            expect(page.locator("#explain")).not_to_have_attribute("open", "")
+            page.locator("#explain summary").tap()
+            expect(page.locator("#tip")).to_be_visible()
+            page.locator("#results summary").tap()
+            expect(page.locator("#record")).to_be_visible()
+            old_exercise = page.locator("#exercise").input_value()
+            old_remaining = int(page.locator("#remaining").inner_text())
+            page.get_by_role("button", name="Подсказка", exact=True).tap()
+            expect(page.locator("#hintText")).to_contain_text("Оптимальный ход")
+            expect(page.locator("#board .hint")).to_have_count(1)
+            page.get_by_role("button", name="Показать ход", exact=True).tap()
+            expect(page.locator("#count")).to_have_text("1")
+            expect(page.locator("#remaining")).to_have_text(str(old_remaining - 1))
+            page.reload()
+            assert page.locator("#exercise").input_value() == old_exercise
+            expect(page.locator("#count")).to_have_text("1")
+            page.get_by_role("button", name="Отмена", exact=True).tap()
+            expect(page.locator("#count")).to_have_text("2")
+            expect(page.locator("#remaining")).to_have_text(str(old_remaining))
+            page.get_by_role("button", name="Заново", exact=True).tap()
+            expect(page.locator("#count")).to_have_text("0")
+            page.get_by_role("button", name="Следующее упражнение", exact=True).tap()
+            assert page.locator("#exercise").input_value() != old_exercise
             page.go_back()
             with page.expect_navigation():
                 menu().get_by_role("link", name="Решатель задач").tap()
