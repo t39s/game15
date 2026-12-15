@@ -135,12 +135,13 @@ summary { min-height:46px; font-size:14px; letter-spacing:-.025em; font-weight:5
 summary::-webkit-details-marker { display:none }
 summary:after { transform:rotate(-45deg); margin-bottom:0 }
 details[open] summary:after { transform:rotate(45deg) }
-#progress { margin-left:auto; font-size:14px; font-weight:710 }
+#progress { margin-left:auto; font-size:14px; font-weight:710; white-space:nowrap }
 details p { margin:0 0 12px }
 .muted { color:var(--sub) }
 .legend { display:flex; flex-wrap:wrap; gap:8px 15px; margin-bottom:12px; font-size:13px }
 .swatch { display:grid; place-items:center; background:var(--tile); width:21px; height:21px; border-radius:4px }
 .swatch svg { width:15px; height:15px }
+
 #clearProgress { color:#8c2915; border:1px solid; background:transparent; margin-bottom:14px }
 
 [data-theme=poster] {
@@ -366,12 +367,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <p id="hintText" class="sr-only" role="status"></p>
   <p id="storageNotice" role="status"></p>
   <details id="results">
-    <summary>Прогресс тренировок <strong id="progress"></strong></summary>
-    <p id="info"></p>
-    <p id="summary"></p>
-    <p id="record"></p>
-    <p class="muted">○ Не пройдено · ◐ С помощью · ✓ Самостоятельно · ★ Самостоятельно и оптимально</p>
-    <p class="muted">Отмена считается обратным ходом. Подсказка или показ хода учитываются до конца попытки.</p>
+    <summary>Прогресс <strong id="progress"></strong></summary>
+    <p id="record" hidden></p>
     <button class="action" id="clearProgress">Сбросить прогресс</button>
   </details>
   <details id="explain">
@@ -385,10 +382,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <span><i class="swatch hint"></i>Подсказка</span>
     </div>
     <p class="muted">Ромб отмечает плитку, которую нужно переместить. Мишень показывает, куда её поставить. Если целей несколько, у мишени указан номер плитки или знак пустой клетки □. Галочка означает, что плитка уже на месте.</p>
+    <p class="muted">Отметки упражнений: ○ не пройдено, ◐ с помощью, ✓ самостоятельно, ★ оптимально без помощи.</p>
+    <p class="muted">Отмена считается обратным ходом. Подсказка или показ хода учитываются до конца попытки.</p>
     <p class="muted">Минимум — точное число ходов до учебной цели с учётом зафиксированных клеток. «Осталось» показывает минимум из текущей позиции.</p>
   </details>
   <button class="action" id="next">Следующее упражнение</button>
-  <footer class="version">Версия 0.3.0-rc.6</footer>
+  <footer class="version">Версия 0.3.0-rc.7</footer>
 </main>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
@@ -545,7 +544,6 @@ function render(){
   el('board').replaceChildren(...b.map((n,p)=>drawTile(n,p,allowed,finished,cue)));
   el('status').className=finished?'success':'';
   el('status').textContent=finished?(hints||demo?'Учебная цель достигнута с помощью':moves===minimum?'Самостоятельное оптимальное решение':'Учебная цель достигнута самостоятельно'):'Выбери плитку для перемещения';
-  el('info').textContent=`Лишних ходов: ${moves+r-minimum} · Подсказок: ${hints} · Показано ходов: ${demo}`;
   el('undo').disabled=!h.length;
   el('hint').disabled=finished||show;
   el('hint').classList.toggle('showing',show);
@@ -554,12 +552,11 @@ function render(){
   // Keep the next exercise within reach when the hint and demo are no longer needed.
   if(finished)el('step').after(el('next'));
   else if(el('next').parentElement.classList.contains('controls'))el('explain').after(el('next'));
-  const all=ids.flat(),passed=all.filter(id=>rank(id)>0).length,
-    independent=all.filter(id=>rank(id)>=2).length,optimal=all.filter(id=>rank(id)===3).length;
+  const passed=ids.flat().filter(id=>rank(id)>0).length;
   el('progress').textContent=`${passed} / ${total}`;
-  el('summary').textContent=`Самостоятельно: ${independent} / ${total} · Оптимально самостоятельно: ${optimal} / ${total}`;
-  const rcd=rec(currentId());
-  el('record').textContent=`${labels[rcd.rank]} · Попыток: ${rcd.attempts} · Лучший результат: ${rcd.best??'—'} · Лучший без помощи: ${rcd.bestIndependent??'—'}`;
+  const currentRank=rank(currentId());
+  el('record').textContent=currentRank?`Это упражнение: ${labels[currentRank].toLowerCase()}`:'';
+  el('record').hidden=!currentRank;
   refreshOptions();
   saveProgress();
 }
