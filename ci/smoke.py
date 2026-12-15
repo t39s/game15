@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0-rc.4"
+            release = "Версия 0.3.0-rc.6"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -114,6 +114,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 assert page.locator("footer").evaluate("el => el.getBoundingClientRect().bottom <= innerHeight")
                 assert page.locator("nav button").evaluate_all(
                     "buttons => buttons.length === 5 && buttons.every(b => Math.min(b.offsetHeight,b.offsetWidth)>=44)")
+                if name in ("poster", "halo"):
+                    page.set_viewport_size({"width":430,"height":591})
+                    assert page.locator("#replace").evaluate("e => e.getBoundingClientRect().bottom <= innerHeight")
+                    page.set_viewport_size({"width":375,"height":575})
+                    if name == "halo":
+                        play = page.locator("#play").bounding_box()
+                        assert abs(play["height"] - play["width"]) < 1
                 page.tap("#last")
                 expect(page.locator("#cue, #board .lit")).to_have_count(0)
                 assert board(page, "#board .cell") == [*range(1,16),0]
