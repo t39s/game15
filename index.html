@@ -16,17 +16,18 @@ if (new URLSearchParams(location.hash.slice(1)).has('tgWebAppVersion')) {
 <style>
 *{box-sizing:border-box}
 :root{--x:calc(var(--inset-left,env(safe-area-inset-left)) + var(--inset-right,env(safe-area-inset-right)));--y:calc(var(--inset-top,env(safe-area-inset-top)) + var(--inset-bottom,env(safe-area-inset-bottom)));}
-body{margin:0;font:1rem/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif;display:flex;min-height:100vh;min-height:var(--height,100dvh);padding:calc(16px + var(--inset-top,env(safe-area-inset-top))) calc(16px + var(--inset-right,env(safe-area-inset-right))) calc(16px + var(--inset-bottom,env(safe-area-inset-bottom))) calc(16px + var(--inset-left,env(safe-area-inset-left)))}
+body{margin:0;font:1rem/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif;display:flex;min-height:100vh;min-height:var(--height,100dvh);padding:calc(16px + var(--inset-top,env(safe-area-inset-top))) calc(16px + var(--inset-right,env(safe-area-inset-right))) var(--inset-bottom,env(safe-area-inset-bottom)) calc(16px + var(--inset-left,env(safe-area-inset-left)))}
 button{display:flex;align-items:center}
 h1{font-size:min(1.875rem,8vw);letter-spacing:-1px;margin:0;line-height:1.15}
 button{font:600 1.0625rem/1.25 -apple-system,Arial,sans-serif;justify-content:center;gap:10px;border-radius:14px;cursor:pointer;touch-action:manipulation;min-height:48px;width:100%;padding:8px;appearance:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#help{width:44px;min-height:44px;flex:none;border-radius:50%;font-size:1.3125rem}
+#help{flex:none;font-size:1.3125rem}
+:is(#help,#game-menu .menu-close){width:44px;height:44px;min-height:44px;border-radius:14px}
 #new{min-height:52px}
 #grid{display:grid;grid-template:repeat(4,1fr)/repeat(4,1fr);aspect-ratio:1}
 .tile{border-radius:12px;padding:0;min-height:0;min-width:0;font-weight:500;font-variant-numeric:tabular-nums;overflow:visible}
 .tile:disabled{opacity:1;cursor:default}
 #notice:empty{display:none}
-.game-version{margin-top:8px;color:#d5d6e1}
+.game-version{display:grid;place-items:center;min-height:28px;color:#d5d6e1}
 dialog{color:inherit;max-width:335px;width:calc(100% - 40px);max-height:min(90dvh, var(--height,100dvh) - var(--y) - 16px);overflow:auto;overscroll-behavior:contain;border:0;border-radius:20px;padding:20px}
 dialog::backdrop{background:#0b152a80}
 html:has(dialog[open]){overflow:hidden}
@@ -42,7 +43,12 @@ body {
   color: #f5f5f7;
   background: radial-gradient(ellipse at 50% 45%, #171820, #0c0d13 72%);
 }
-main { margin: auto; width: min(100%, 480px); text-align: center; }
+main {
+  margin: 0 auto; width: min(100%, 480px); text-align: center;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(28px, 1fr);
+}
+.game-content { grid-row: 2; }
+.game-version { grid-row: 3; }
 header {
   display: grid;
   grid-template-columns: 44px 1fr 44px;
@@ -125,7 +131,7 @@ dialog { background: #20212b; }
 #moon-credit a { color: inherit; }
 #game-menu h2{flex:1}
 #game-menu .menu-head{display:flex;align-items:center;gap:12px}
-#game-menu .menu-close{width:44px;min-height:44px;margin:0}
+#game-menu .menu-close{margin:0}
 #game-menu .menu-items{display:grid;gap:8px;margin-top:12px}
 #game-menu .menu-items > *{margin:0;border:1px solid #f5f5ff51;border-radius:14px;min-height:48px;color:inherit;font:600 1rem/1.25 -apple-system,Arial,sans-serif;display:grid;place-items:center;text-align:center;text-decoration:none;padding:8px;background:#282c37}
 #game-menu .menu-items > *:focus-visible{outline:2px solid #f5f5f7;outline-offset:2px}
@@ -134,6 +140,7 @@ dialog { background: #20212b; }
 }
 </style>
 <main>
+<div class="game-content">
 <header><h1 aria-live="polite">Пятнадцать</h1><button id="help" type="button" aria-label="Меню" aria-haspopup="dialog">☰</button></header>
 <div class="play-area">
 <canvas id="moon" width="850" height="850" aria-hidden="true"></canvas>
@@ -141,7 +148,8 @@ dialog { background: #20212b; }
 </div>
 <button id="new">Новая игра</button>
 <p id="notice" role="status"></p>
-<footer class="game-version"><small>Версия 0.2.0</small></footer>
+</div>
+<footer class="game-version"><small>Версия 0.2.1-rc.1</small></footer>
 </main>
 <dialog id="game-menu" aria-labelledby="game-menu-title">
 <div class="menu-head"><h2 id="game-menu-title">Меню</h2><button class="menu-close" type="button" aria-label="Закрыть меню">×</button></div>
