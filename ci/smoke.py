@@ -26,25 +26,24 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.2.2"
+            release = "Версия 0.3.0-rc.1"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
-            position = page.evaluate("""() => {
-                const b = document.querySelector('#new').getBoundingClientRect();
-                const v = document.querySelector('.game-version small').getBoundingClientRect();
-                const safe = parseFloat(getComputedStyle(document.body).paddingBottom);
-                return { distances: [v.top + v.height / 2 - b.bottom, innerHeight - safe - v.top - v.height / 2] };
-            }""")
-            assert abs(position["distances"][0] - position["distances"][1]) <= 2, position
-            def button_shape(selector):
-                return page.locator(selector).evaluate("""el => {
-                    const r = el.getBoundingClientRect();
-                    return [r.width, r.height, getComputedStyle(el).borderRadius];
-                }""")
-            button_before = button_shape("#help")
-            assert button_before[:2] == [44, 44]
-            expect(page.locator("#help")).to_have_text("☰")
+            def check_layout():
+                boxes = [page.locator(sel).bounding_box() for sel in
+                         ("#grid", "#new", "main .game-version small", "#help")]
+                field, restart, version, help_button = boxes
+                width, height = (page.viewport_size[k] for k in ("width", "height"))
+                assert all(0 <= b['x'] <= width - b['width'] + 1 and
+                           0 <= b['y'] <= height - b['height'] + 1 for b in boxes), boxes
+                assert field['y'] + field['height'] <= restart['y'], boxes
+                assert restart['y'] + restart['height'] <= version['y'], boxes
+                assert min(restart["height"], help_button["width"], help_button["height"]) >= 44
+                expect(page.locator("#help svg")).to_be_visible()
+
+            check_layout()
+            expect(page.locator("main")).to_have_class("face k2")
             assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
             assert page.request.get(url + "/moon.webp").ok
             cells = page.locator("#grid > *")
@@ -62,15 +61,41 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 return page.get_by_role("dialog", name="Меню")
 
             m = menu()
-            assert button_shape("#game-menu .menu-close") == button_before
+            close = m.locator(".menu-close").bounding_box()
+            assert min(close["width"], close["height"]) >= 44
             assert m.locator("nav").locator("button, a").all_text_contents() == [
-                "Правила игры", "Тренажер навыков", "Решатель задач"]
+                "Правила игры", "Тренажер навыков", "Решатель задач", "Оформление"]
             m.get_by_role("button", name="Правила игры").tap()
             rules = page.get_by_role("dialog", name="Правила игры")
             expect(rules).to_be_visible()
             expect(rules.get_by_text("12, 15 декабря 2026.", exact=False)).to_be_visible()
             expect(rules.get_by_role("link", name="Тренажер навыков")).to_have_count(0)
             rules.get_by_role("button", name="OK").tap()
+            # A theme change must not restart the game or reset lunar progress.
+            page.set_viewport_size({"width":375,"height":575})
+            saved = page.evaluate("localStorage.getItem('game15.lunar.v1')")
+            active = "poster"
+            for name, css in [("study","k4"), ("tuning","k1"), ("halo","k5"), ("poster","k2")]:
+                menu().get_by_role("button", name="Оформление").tap()
+                choices = page.locator("#themes .choice")
+                expect(choices).to_have_count(4)
+                expect(page.locator(".choice[aria-pressed=true]")).to_have_attribute("data-theme", active)
+                for choice in choices.all():
+                    assert choice.locator(".board > *").all_text_contents() == [str(n or "") for n in current]
+                    assert choice.bounding_box()["y"] + choice.bounding_box()["height"] <= 575
+                    expect(choice.locator("canvas")).to_be_visible()
+                page.locator(f'.choice[data-theme="{name}"]').tap()
+                expect(page.locator("main")).to_have_class("face " + css)
+                expect(page.locator("dialog[open]")).to_have_count(0)
+                check_layout()
+                page.tap("#new")
+                page.tap("#no")
+                assert page.evaluate("localStorage.getItem('game15.lunar.v1')") == saved
+                page.reload()
+                expect(page.locator("main")).to_have_class("face " + css)
+                assert board(page, "#grid > *") == current
+                active = name
+            page.set_viewport_size({"width":375,"height":667})
             with page.expect_navigation():
                 menu().get_by_role("link", name="Тренажер навыков").tap()
             assert page.url.endswith("/trainer.html")
@@ -286,9 +311,17 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 return [170,238].map(x => brightness(shown,x) / Math.max(1,brightness(target,x)));
             }""")
             assert shadows[0] < 0.55 and shadows[1] > 0.9, shadows
+            moon_page.tap("#grid .n15")
+            expect(moon_page.locator("h1")).to_have_text("Готово!")
+            moon_page.tap("#new")
+            expect(moon_page.locator("h1")).to_have_text("Пятнадцать")
+            restarted = board(moon_page, "#grid > *")
+            moon_page.tap("#new")
+            moon_page.tap("#yes")
+            assert board(moon_page, "#grid > *") != restarted
             moon_ctx.close()
             assert not errors, errors
             browser.close()
     finally:
         server.shutdown()
-print("Mobile smoke passed: menu, rules, trainer, transfer, persistence, paste, validation, cancel and replay")
+print("Mobile smoke passed: themes, layout, restart, menu, rules, trainer, transfer, persistence, paste, validation, cancel and replay")
