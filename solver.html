@@ -105,7 +105,7 @@
     <progress id="progress" value="0" aria-label="Прогресс повтора"></progress>
   </section>
   <button id="replace" type="button" hidden>Заменить задачу</button>
-  <footer>Версия 0.2.1</footer>
+  <footer>Версия 0.2.2</footer>
 </main>
 <script>
   "use strict";
@@ -119,7 +119,7 @@
     return cell;
   });
   get("progress").max = 1;
-  let step = 0, playing = false, lit = false, timer, slide;
+  let step = 0, playing = false, lit = false, timer, slide, manual;
 
   function distance(board) {
     return board.reduce((sum, n, i) => n ? sum + Math.abs((i >> 2) - ((n - 1) >> 2))
@@ -202,12 +202,12 @@
 
   function draw() {
     if (!start) { drawMoon(); return; }
-    const next = moves[step];
+    const cue = manual ? manual.tile : playing && lit ? moves[step] : undefined;
     frames[step].forEach((n, i) => {
-      const highlight = n === next && (!playing || lit);
+      const highlight = n === cue;
       cells[i].className = "cell" + (!n ? " empty" : highlight ? " lit" : "");
       cells[i].textContent = n || "";
-      cells[i].setAttribute("aria-label", n ? "Плитка " + n + (highlight ? ", следующая" : "") : "Пустая клетка");
+      cells[i].setAttribute("aria-label", n ? "Плитка " + n + (highlight ? ", к перемещению" : "") : "Пустая клетка");
     });
     const ending = total % 100 >= 11 && total % 100 <= 14 ? "ходов" : total % 10 === 1 ? "ход" : total % 10 >= 2 && total % 10 <= 4 ? "хода" : "ходов";
     get("count").textContent = step === total && total ? "Решено · " + total + " " + ending : "Ход " + step + " из " + total;
@@ -236,8 +236,16 @@
     }
   }
 
+  function cancelManual() {
+    if (manual) {
+      clearTimeout(manual.timer);
+      manual = undefined;
+    }
+  }
+
   function pause() {
     clearTimeout(timer);
+    cancelManual();
     playing = lit = false;
   }
 
@@ -259,13 +267,26 @@
     go(Math.max(0, Math.min(total, to)), animate);
   }
 
+  function manualStep(to) {
+    if (manual || to < 0 || to > total || to === step) return;
+    pause();
+    const tile = moves[Math.min(step, to)];
+    const advance = () => {
+      manual = undefined;
+      go(to, true);
+    };
+    manual = { tile, timer: setTimeout(advance, 500) };
+    draw();
+  }
+
   get("first").onclick = () => seek(0);
-  get("prev").onclick = () => seek(step - 1, true);
-  get("next").onclick = () => seek(step + 1, true);
+  get("prev").onclick = () => manualStep(step - 1);
+  get("next").onclick = () => manualStep(step + 1);
   get("last").onclick = () => seek(total);
   get("play").onclick = () => {
     if (!total) return;
     if (playing) { pause(); draw(); return; }
+    cancelManual();
     playing = true;
     if (step === total) go(0, false);
     else draw();
@@ -386,7 +407,7 @@
   throw Error("Быстрый поиск не нашёл решения. Это не значит, что решений нет.");
 }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && playing) { pause(); draw(); }
+    if (document.hidden && (playing || manual)) { pause(); draw(); }
   });
   function parseTask(raw, fromLink) {
     if (raw.length > 200) throw Error("Строка задачи слишком длинная.");

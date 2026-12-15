@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.2.1"
+            release = "Версия 0.2.2"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -141,7 +141,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert page.locator("#replace").bounding_box()["y"] > page.locator("#play").bounding_box()["y"]
             assert page.locator("#replace").bounding_box()["y"] + page.locator("#replace").bounding_box()["height"] <= 667
             assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
-            expect(page.locator("#board .lit")).to_have_text("15")
+            expect(page.locator("#board .lit")).to_have_count(0)
             expect(page.locator("footer")).to_have_text(release)
             normal = page.locator("#board .cell").first
             highlighted = page.locator("#board .lit")
@@ -156,12 +156,22 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 assert all(abs(actual[i] - (gray[i] * 0.9 + lit[i] * 0.1)) <= 2 for i in range(3)), (actual, lit)
                 assert actual[:3] != gray and actual[:3] != lit[:3]
             assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.75)"
-            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.75)"
             assert hole.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
             assert hole.evaluate("(el) => getComputedStyle(el).boxShadow") == "none"
-            assert all(el.evaluate("(e) => getComputedStyle(e).opacity") == "1" for el in [normal, highlighted])
-            page.get_by_role("button", name="Следующий ход").tap()
-            expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible()
+            assert normal.evaluate("(e) => getComputedStyle(e).opacity") == "1"
+            page.clock.install()
+            page.clock.pause_at(page.evaluate("new Date(Date.now()+2000).toISOString()"))
+            page.locator("#next").evaluate("(el) => el.click()")
+            assert highlighted.inner_text() == "15"
+            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.75)"
+            assert highlighted.evaluate("(e) => getComputedStyle(e).opacity") == "1"
+            page.clock.run_for(499)
+            assert page.locator("#count").inner_text() == "Ход 0 из 1"
+            assert highlighted.inner_text() == "15"
+            page.clock.run_for(1)
+            assert page.locator("#count").inner_text() == "Решено · 1 ход"
+            assert highlighted.count() == 0
+            page.clock.resume()
             page.wait_for_function("""() => document.querySelector('#moon').getContext('2d').getImageData(180,180,1,1).data[3] === 255""")
             lit_center = solver_shadow_pixel()
             check_shadow(shade, lit_center)
@@ -177,7 +187,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             }""")
             assert sum(lit_center[:3]) > sum(original_center[:3]) * 1.15
             assert board(page, "#board .cell") == [*range(1,16),0]
-            page.get_by_role("button", name="Предыдущий ход").tap()
+            page.clock.pause_at(page.evaluate("new Date(Date.now()+2000).toISOString()"))
+            page.locator("#prev").evaluate("(el) => el.click()")
+            assert highlighted.inner_text() == "15"
+            page.clock.run_for(499)
+            assert page.locator("#count").inner_text() == "Решено · 1 ход"
+            page.clock.run_for(1)
+            assert page.locator("#count").inner_text() == "Ход 0 из 1"
+            assert highlighted.count() == 0
+            page.clock.resume()
             assert solver_shadow_pixel() == shade
             assert board(page, "#board .cell") == list(map(int,one.split(",")))
             page.get_by_role("button", name="Воспроизвести").tap()
