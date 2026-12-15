@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пятнадцать · Решатель задач</title>
+<style>
+  :root { color-scheme: dark; --gold: #f6cb78; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    min-height: 100svh; margin: 0; color: #f4f6fb;
+    background: radial-gradient(ellipse at top, #263552, #101522 65%);
+    font: 16px system-ui, sans-serif;
+  }
+  main { width: min(100%, 420px); margin: auto; padding: 22px 16px; }
+  header { text-align: center; margin-bottom: 16px; }
+  header p { color: var(--gold); margin: 0; letter-spacing: .12em; font-size: .75rem; }
+  h1 { font-size: clamp(2rem, 8vw, 2.7rem); margin: .15em 0; }
+  #board.preview-moon { border-color: transparent; background: none; }
+  .preview-moon #moon { opacity: .94; }
+  #input-box { display: grid; gap: 8px; }
+  #paste { font-size: 1rem; color: #211708; background: var(--gold); border-color: transparent; }
+  #task-input { width: 100%; padding: 10px 12px; min-height: 48px; resize: vertical; font: inherit; color: inherit; background: #121925; border: 1px solid #53627d; border-radius: 12px; }
+  #task-input::placeholder { color: #b9c4da; }
+  #task-status { text-align: center; margin: 0 0 10px; color: #f3d9aa; font-size: .9rem; }
+  #task-status:empty { display: none; }
+  footer { margin-top: 16px; text-align: center; color: #b9c4da; }
+  footer a { display: inline-grid; place-items: center; min-height: 44px; color: inherit; }
+  footer small { display: block; }
+  #board {
+    position: relative; isolation: isolate; display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
+    aspect-ratio: 1; padding: 9px; border-radius: 20px;
+    background: #121925; border: 1px solid #36435a;
+  }
+  #moon {
+    position: absolute; z-index: -1; inset: 3%; width: 94%; height: 94%;
+    border-radius: 50%; pointer-events: none;
+    background: url("moon.webp") center / cover no-repeat, radial-gradient(circle at 34% 30%, #aeb8c7, #707e93 58%, #38455b);
+  }
+  .cell {
+    display: grid; place-items: center; border-radius: 11px;
+    background: #263857be; font-size: clamp(1.35rem, 6.6vw, 2.2rem);
+    font-weight: 680; box-shadow: inset 0 1px 0 #ffffff25;
+  }
+  .empty { background: transparent; box-shadow: none; }
+  .lit { background: var(--gold); color: #211708; box-shadow: inset 0 0 0 2px #fff0c8; }
+  nav {
+    display: grid; grid-template-columns: 1fr 1fr 1.28fr 1fr 1fr;
+    gap: 7px; margin-top: 12px;
+  }
+  button {
+    min-height: 49px; min-width: 0; border: 1px solid #36435a;
+    border-radius: 12px; background: #1a2133; color: inherit;
+    font: 600 1.4rem system-ui; touch-action: manipulation; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:disabled { opacity: .42; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  nav button { display: grid; place-items: center; }
+  nav svg { width: 24px; height: 24px; display: block; fill: currentColor; }
+  nav .chevron { line-height: 1; }
+  #play, #solve { color: #211708; background: var(--gold); border-color: transparent; }
+  #solve { width: 100%; margin-top: 13px; font-size: 1rem; }
+  #solve.cancel { color: #f4f6fb; background: #1a2133; border-color: #68758d; }
+  #search { margin: 8px 0 0; color: #b9c4da; font-size: .88rem; text-align: center; }
+  #search:empty { display: none; }
+  progress {
+    display: block; width: 100%; height: 4px; margin: 11px 0 0;
+    appearance: none; -webkit-appearance: none; border: 0;
+    border-radius: 999px; background: #36435a; color: var(--gold);
+  }
+  progress::-webkit-progress-bar { background: #36435a; border-radius: 999px; }
+  progress::-webkit-progress-value { background: var(--gold); border-radius: 999px; }
+  progress::-moz-progress-bar { background: var(--gold); border-radius: 999px; }
+  #count { color: #b9c4da; margin: 9px 0 0; text-align: center; font-size: .95rem; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header><p>ПЯТНАДЦАТЬ</p><h1>Решатель задач</h1></header>
+  <section id="input-box" aria-label="Ввод готовой задачи">
+    <button id="paste" type="button">Вставить задачу</button>
+    <textarea id="task-input" aria-label="Строка задачи" aria-describedby="task-status" inputmode="none" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Или вставь строку в это поле"></textarea>
+  </section>
+  <p id="task-status" role="status"></p>
+  <div id="board" class="preview-moon" role="group" aria-label="Полная Луна">
+    <canvas id="moon" width="360" height="360" aria-hidden="true"></canvas>
+  </div>
+  <section id="search-box" aria-label="Поиск решения" hidden>
+    <button id="solve" type="button">Найти решение</button>
+    <p id="search" role="status"></p>
+  </section>
+  <section id="replay" aria-label="Просмотр решения" hidden>
+    <p id="count" aria-live="polite"></p>
+    <nav aria-label="Управление повтором">
+      <button id="first" type="button" aria-label="В начало"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2v14H5z M19 5 9 12l10 7z"/></svg></button>
+      <button id="prev" type="button" aria-label="Предыдущий ход"><span class="chevron" aria-hidden="true">❮</span></button>
+      <button id="play" type="button" aria-label="Воспроизвести"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-glyph" d="M8 5l12 7-12 7z"/></svg></button>
+      <button id="next" type="button" aria-label="Следующий ход"><span class="chevron" aria-hidden="true">❯</span></button>
+      <button id="last" type="button" aria-label="В конец"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h2v14h-2z M5 5l10 7-10 7z"/></svg></button>
+    </nav>
+    <progress id="progress" value="0" aria-label="Прогресс повтора"></progress>
+  </section>
+  <footer><a href="./">К игре</a><small>Версия 0.2.0-rc.1</small></footer>
+</main>
+<script>
+  "use strict";
+  let start = null, base = 0, moves = [], frames = [], total = 0;
+  let job = null;
+  const get = id => document.getElementById(id);
+  const cells = Array.from({ length: 16 }, () => {
+    const cell = document.createElement("span");
+    cell.hidden = true;
+    get("board").appendChild(cell);
+    return cell;
+  });
+  get("progress").max = 1;
+  let step = 0, playing = false, lit = false, timer, slide;
+
+  function distance(board) {
+    return board.reduce((sum, n, i) => n ? sum + Math.abs((i >> 2) - ((n - 1) >> 2))
+      + Math.abs(i % 4 - (n - 1) % 4) : sum, 0);
+  }
+
+  const ctx = get("moon").getContext("2d");
+  function drawMoon() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 360, 360);
+    if (!start) return;
+    const phase = base ? Math.max(0, 1 - distance(frames[step]) / base) : 1;
+    if (phase === 1) return;
+    ctx.fillStyle = "#0e1520ee";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let y = 0; y <= 360; y += 2) {
+      const r = Math.sqrt(Math.max(0, 180 ** 2 - (y - 180) ** 2));
+      ctx.lineTo(180 + r * (1 - 2 * phase), y);
+    }
+    ctx.lineTo(0, 360);
+    ctx.fill();
+  }
+
+  function draw() {
+    if (!start) { drawMoon(); return; }
+    const next = moves[step];
+    frames[step].forEach((n, i) => {
+      const highlight = n === next && (!playing || lit);
+      cells[i].className = "cell" + (!n ? " empty" : highlight ? " lit" : "");
+      cells[i].textContent = n || "";
+      cells[i].setAttribute("aria-label", n ? "Плитка " + n + (highlight ? ", следующая" : "") : "Пустая клетка");
+    });
+    const ending = total % 100 >= 11 && total % 100 <= 14 ? "ходов" : total % 10 === 1 ? "ход" : total % 10 >= 2 && total % 10 <= 4 ? "хода" : "ходов";
+    get("count").textContent = step === total && total ? "Решено · " + total + " " + ending : "Ход " + step + " из " + total;
+    get("play").disabled = total === 0;
+    get("progress").value = step;
+    get("first").disabled = get("prev").disabled = step === 0;
+    get("next").disabled = get("last").disabled = step === total;
+    get("play-glyph").setAttribute("d", playing ? "M7 5h3v14H7z M14 5h3v14h-3z" : "M8 5l12 7-12 7z");
+    get("play").setAttribute("aria-label", playing ? "Пауза" : total && step === total ? "Повторить сначала" : "Воспроизвести");
+    drawMoon();
+  }
+
+  function go(to, animate) {
+    if (slide) slide.cancel();
+    const from = step;
+    step = to;
+    draw();
+    if (!animate || Math.abs(to - from) !== 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const src = cells[frames[to].indexOf(0)], dst = cells[frames[from].indexOf(0)];
+    const a = src.getBoundingClientRect(), b = dst.getBoundingClientRect();
+    if (dst.animate) {
+      slide = dst.animate([
+        { transform: "translate(" + (a.x - b.x) + "px," + (a.y - b.y) + "px)", zIndex: 2 },
+        { transform: "none", zIndex: 2 }
+      ], { duration: 125, easing: "ease-out" });
+    }
+  }
+
+  function pause() {
+    clearTimeout(timer);
+    playing = lit = false;
+  }
+
+  function schedule() {
+    timer = setTimeout(() => {
+      lit = true;
+      draw();
+      timer = setTimeout(() => {
+        lit = false;
+        if (step + 1 === total) pause();
+        go(step + 1, true);
+        if (playing) schedule();
+      }, 500);
+    }, 1500);
+  }
+
+  function seek(to, animate = false) {
+    pause();
+    go(Math.max(0, Math.min(total, to)), animate);
+  }
+
+  get("first").onclick = () => seek(0);
+  get("prev").onclick = () => seek(step - 1, true);
+  get("next").onclick = () => seek(step + 1, true);
+  get("last").onclick = () => seek(total);
+  get("play").onclick = () => {
+    if (!total) return;
+    if (playing) { pause(); draw(); return; }
+    playing = true;
+    if (step === total) go(0, false);
+    else draw();
+    schedule();
+  };
+  function setSolution(list) {
+    if (!Array.isArray(list) || !list.length) throw Error("Нет ходов для показа.");
+    const result = [start];
+    for (const tile of list) {
+      const current = result[result.length-1].slice(), a=current.indexOf(tile), z=current.indexOf(0);
+      if (tile<=0 || a<0 || Math.abs((a>>2)-(z>>2))+Math.abs(a%4-z%4)!==1) throw Error("Ошибка проверки хода.");
+      [current[a],current[z]]=[0,tile];
+      result.push(current);
+    }
+    if (!result[result.length-1].every((n,i)=>n===(i+1)%16)) throw Error("Ошибка проверки финального поля.");
+    moves=list; frames=result; total=moves.length; get("progress").max=total; seek(0);
+  }
+
+  function finishJob(message) {
+    if (job) {
+      job.worker.terminate(); URL.revokeObjectURL(job.url); job=null;
+    }
+    get("solve").textContent = "Найти решение";
+    get("solve").className = "";
+    get("search").textContent = message;
+    if (total) {
+      get("search-box").hidden = true;
+      get("replay").hidden = false;
+      get("play").focus({preventScroll:true});
+    }
+  }
+
+  get("solve").onclick = () => {
+    if (job) { finishJob("Поиск отменён."); return; }
+    if (!start || !base || total) return;
+    pause(); draw();
+    let url;
+    try {
+      url = URL.createObjectURL(new Blob([findPath.toString(), `
+        self.onmessage = ({ data }) => {
+          try {
+            const moves = findPath(data);
+            self.postMessage({ moves });
+          } catch (e) { self.postMessage({ error: e.message }); }
+        };
+      `], {type:"text/javascript"}));
+      const worker = new Worker(url);
+      job = { worker, url };
+      worker.onmessage = ({ data }) => {
+        if (job?.worker !== worker) return;
+        if (data.error) { finishJob(data.error); return; }
+        try { setSolution(data.moves); finishJob(""); }
+        catch (e) { finishJob(e.message); }
+      };
+      worker.onerror = () => {
+        if (job?.worker === worker) finishJob("Браузер не запустил фоновый поиск.");
+      };
+      get("solve").textContent = "Отменить";
+      get("solve").className = "cancel";
+      get("search").textContent = "Ищу маршрут…";
+      worker.postMessage(start);
+    } catch (e) {
+      if (job) finishJob("Браузер не запустил фоновый поиск.");
+      else {
+        if (url) URL.revokeObjectURL(url);
+        get("search").textContent = "Браузер не запустил фоновый поиск.";
+      }
+    }
+  };
+
+  function findPath(s, report = () => {}) {
+  const pow=Array.from({length:16},(_,i)=>4*8**i), goal=Array.from({length:16},(_,i)=>(i+1)%16);
+  if (!Array.isArray(s)||s.length!==16||new Set(s).size!==16||s.some(n=>!Number.isInteger(n)||n<0||n>15)) throw Error("Некорректная задача.");
+  let parity=4-(s.indexOf(0)>>2);
+  for(let i=0;i<16;i++)for(let j=i+1;j<16;j++)if(s[i]&&s[j]&&s[i]>s[j])parity++;
+  if(!(parity&1))throw Error("У этой задачи нет решения.");
+  if(s.every((n,i)=>n===goal[i]))return [];
+  function code(b,col){let k=0;for(let i=0;i<16;i++){const n=b[i],l=col?i%4:i>>2;if(n){const g=n-1;k+=pow[4*l+(col?g%4:g>>2)]}else k+=l}return k}
+  const finish=code(goal,false), d=new Map([[finish,0]]), q=[finish];
+  for(let i=0;i<q.length;i++){
+    const k=q[i],z=k%4;
+    for(const a of [z-1,z+1])if(a>=0&&a<4)for(let tgt=0;tgt<4;tgt++){
+      const p=pow[4*a+tgt];if(Math.floor(k/p)%8===0)continue;
+      const n=k+a-z+pow[4*z+tgt]-p;
+      if(!d.has(n)){d.set(n,d.get(k)+1);q.push(n)}
+    }
+  }
+  const adjacent=Array.from({length:16},(_,i)=>[i-4,i+4,i-1,i+1].filter(j=>j>=0&&j<16&&(Math.abs(j-i)===4||(i>>2)===(j>>2))));
+  const root={b:String.fromCharCode(...s),z:s.indexOf(0),last:-1,r:code(s,false),c:code(s,true),up:null,tile:0};
+  for(const width of [4500,15000]){
+    let layer=[root];const seen=new Set([root.b]);
+    for(let depth=1;depth<=115&&layer.length;depth++){
+      if(depth%5===0)report(depth);
+      const bins=Array.from({length:100},()=>[]);
+      for(const node of layer)for(const a of adjacent[node.z]){
+        const z=node.z;if(a===node.last)continue;
+        const tile=node.b.charCodeAt(a),g=tile-1,vert=Math.abs(a-z)===4;
+        const from=vert?a>>2:a%4,to=vert?z>>2:z%4,t=vert?g>>2:g%4;
+        const delta=from-to+pow[4*to+t]-pow[4*from+t];
+        const r=node.r+(vert?delta:0),c=node.c+(vert?0:delta),h=d.get(r)+d.get(c);
+        if(h===0){
+          const moves=[tile];for(let p=node;p.up;p=p.up)moves.push(p.tile);
+          moves.reverse();
+          const b=s.slice();
+          for(const n of moves){const a=b.indexOf(n),z=b.indexOf(0);if(!adjacent[z].includes(a))throw Error("Ход не прошёл проверку.");b[z]=n;b[a]=0}
+          if(!b.every((n,i)=>n===goal[i]))throw Error("Финальное поле не прошло проверку.");
+          return moves;
+        }
+        const i=Math.min(a,z),j=Math.max(a,z),ch=node.b[a];
+        const b=node.b.slice(0,i)+(a===i?"\0":ch)+node.b.slice(i+1,j)+(a===i?ch:"\0")+node.b.slice(j+1);
+        if(seen.has(b))continue;
+        seen.add(b);bins[h].push({b,z:a,last:z,r,c,up:node,tile});
+      }
+      layer=[];
+      for(const bin of bins){for(const node of bin){layer.push(node);if(layer.length>=width)break}if(layer.length>=width)break}
+    }
+  }
+  throw Error("Быстрый поиск не нашёл решения. Это не значит, что решений нет.");
+}
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && playing) { pause(); draw(); }
+  });
+  function parseTask(raw, fromLink) {
+    if (raw.length > 200) throw Error("Строка задачи слишком длинная.");
+    const tokens = fromLink ? raw.split(",") : raw.trim().split(/[\s,]+/);
+    if (tokens.length !== 16 || tokens.some(s => !/^(?:[0-9]|1[0-5])$/.test(s))) {
+      throw Error("Нужны 16 чисел от 0 до 15. Ноль обозначает пустую клетку.");
+    }
+    const board = tokens.map(Number);
+    const duplicates = board.filter((n, i) => board.indexOf(n) !== i);
+    if (duplicates.length) throw Error("Числа не должны повторяться. Проверь: " + [...new Set(duplicates)].join(", ") + ".");
+    return board;
+  }
+
+  function solvable(board) {
+    let count = 4 - (board.indexOf(0) >> 2);
+    for (let i=0;i<16;i++) for (let j=i+1;j<16;j++) {
+      if (board[i] && board[j] && board[i] > board[j]) count++;
+    }
+    return count % 2 === 1;
+  }
+
+  function showTask(board, error = "") {
+    pause();
+    if (slide) { slide.cancel(); slide = null; }
+    total = step = 0;
+    moves = [];
+    start = board;
+    frames = board ? [board] : [];
+    base = board ? distance(board) : 0;
+    finishJob("");
+    get("input-box").hidden = Boolean(board);
+    get("board").classList.toggle("preview-moon", !board);
+    get("board").setAttribute("aria-label", board ? "Поле 4 на 4" : "Полная Луна");
+    get("replay").hidden = true;
+    const hasSolution = board && solvable(board);
+    get("search-box").hidden = !hasSolution || !base;
+    get("task-status").textContent = error || (board && !hasSolution ? "Эту задачу нельзя собрать." : board && !base ? "Задача уже решена." : "");
+    cells.forEach(cell => { cell.hidden = !board; });
+    draw();
+  }
+
+  function fromAddress() {
+    const values = new URLSearchParams(location.hash.slice(1)).getAll("task");
+    if (!values.length) { showTask(null); return; }
+    try {
+      if (values.length !== 1) throw Error("В ссылке должно быть указано ровно одно значение task.");
+      showTask(parseTask(values[0], true));
+    } catch (e) { showTask(null, "Некорректная ссылка. " + e.message); }
+  }
+
+  function fromClipboard(text) {
+    try {
+      const board = parseTask(text, false);
+      history.replaceState(null, "", "#task=" + board.join(","));
+      get("task-input").value = "";
+      showTask(board);
+      if (!get("search-box").hidden) get("solve").focus({preventScroll:true});
+    } catch (e) { showTask(null, e.message); }
+  }
+
+  get("paste").onclick = async () => {
+    try {
+      if (navigator.clipboard?.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text) { fromClipboard(text); return; }
+      }
+    } catch {}
+    get("task-input").focus();
+    get("task-status").textContent = "Нажми и удерживай поле, затем выбери «Вставить».";
+  };
+  get("task-input").addEventListener("paste", event => {
+    event.preventDefault();
+    fromClipboard(event.clipboardData?.getData("text/plain") || "");
+  });
+  get("task-input").addEventListener("beforeinput", event => {
+    if (event.inputType !== "insertFromPaste") event.preventDefault();
+  });
+  get("task-input").addEventListener("input", event => {
+    if (event.inputType === "insertFromPaste") fromClipboard(event.target.value);
+    else event.target.value = "";
+  });
+  addEventListener("hashchange", fromAddress);
+  fromAddress();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""Smoke test of the Pages files on a fresh narrow mobile viewport."""
+"""Mobile UI smoke for the exact build sent to Preview."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,36 +8,112 @@ import sys
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+one = "1,2,3,4,5,6,7,8,9,10,11,12,13,14,0,15"
+unsolvable = "2,1,3,4,5,6,7,8,9,10,11,12,13,14,0,15"
+hard = "0,12,14,13,15,11,9,10,3,7,6,2,4,8,5,1"
+
+def board(page, selector):
+    return [int(value or "0") for value in page.locator(selector).all_text_contents()]
+
 with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=root)) as server:
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
-            page = browser.new_page(viewport={"width": 375, "height": 667}, is_mobile=True, has_touch=True, reduced_motion="reduce")
+            ctx = browser.new_context(viewport={"width":375,"height":667}, is_mobile=True, has_touch=True, reduced_motion="reduce")
+            page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            expect(page.locator("main footer")).to_have_text(re.compile(r"^Версия \d+\.\d+\.\d+$"))
+            expect(page.locator("main footer")).to_have_text(re.compile(r"Версия \d+\.\d+\.\d+(?:-rc\.\d+)?"))
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
             assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
             assert page.request.get(url + "/moon.webp").ok
             cells = page.locator("#grid > *")
             expect(cells).to_have_count(16)
-            before = cells.all_text_contents()
+            before = board(page, "#grid > *")
             page.get_by_role("button", name=re.compile(r"можно передвинуть")).first.tap()
-            after = cells.all_text_contents()
-            assert before != after, "Legal tap did not change the board"
+            current = board(page, "#grid > *")
+            assert before != current
             page.reload()
             expect(cells).to_have_count(16)
-            assert cells.all_text_contents() == after, "Reload did not preserve the game"
-            page.get_by_role("button", name="Правила игры").tap()
+            assert board(page, "#grid > *") == current
+
+            def menu():
+                page.get_by_role("button", name="Меню", exact=True).tap()
+                return page.get_by_role("dialog", name="Меню")
+
+            m = menu()
+            assert m.locator("nav").locator("button, a").all_text_contents() == [
+                "Правила игры", "Тренажер навыков", "Решатель задач"]
+            m.get_by_role("button", name="Правила игры").tap()
+            rules = page.get_by_role("dialog", name="Правила игры")
+            expect(rules).to_be_visible()
+            expect(rules.get_by_text("12, 15 декабря 2026.", exact=False)).to_be_visible()
+            expect(rules.get_by_role("link", name="Тренажер навыков")).to_have_count(0)
+            rules.get_by_role("button", name="OK").tap()
             with page.expect_navigation():
-                page.get_by_role("link", name="Тренажер навыков").tap()
+                menu().get_by_role("link", name="Тренажер навыков").tap()
             assert page.url.endswith("/trainer.html")
+            page.go_back()
+            with page.expect_navigation():
+                menu().get_by_role("link", name="Решатель задач").tap()
+            assert page.url.endswith("/solver.html#task=" + ",".join(map(str,current)))
+            expect(page.get_by_role("button", name="Найти решение")).to_be_visible()
+            expect(page.get_by_role("button", name="Отменить")).to_have_count(0)
+            assert board(page, "#board .cell") == current
+            with page.expect_navigation():
+                page.get_by_role("link", name="К игре").tap()
+            assert board(page, "#grid > *") == current
+
+            assert page.goto(url + "/solver.html").ok
+            expect(page.get_by_role("group", name="Полная Луна")).to_be_visible()
+            expect(page.locator("#task-input")).to_be_visible()
+            expect(page.get_by_role("button", name="Найти решение")).to_be_hidden()
+            assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
+            # Exercise the standard browser paste event, without granting clipboard access.
+            page.locator("#task-input").evaluate("""(el) => {
+              const data = new DataTransfer();
+              data.setData('text/plain', '1 2 3 4\\n5 6 7 8\\n9 10 11 12\\n13 14 0 15');
+              el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));
+            }""")
+            expect(page.get_by_role("group", name="Поле 4 на 4")).to_be_visible()
+            assert board(page, "#board .cell") == list(map(int,one.split(",")))
+            assert page.url.endswith("#task=" + one)
+            page.get_by_role("button", name="Найти решение").tap()
+            expect(page.get_by_text("Ход 0 из 1")).to_be_visible(timeout=10000)
+            page.get_by_role("button", name="Следующий ход").tap()
+            expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible()
+            assert board(page, "#board .cell") == [*range(1,16),0]
+            page.get_by_role("button", name="Предыдущий ход").tap()
+            assert board(page, "#board .cell") == list(map(int,one.split(",")))
+            page.get_by_role("button", name="Воспроизвести").tap()
+            expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible(timeout=3500)
+
+            page.goto(url + "/solver.html#task=" + one.replace("14,0","13,0"))
+            expect(page.get_by_text("Числа не должны повторяться.", exact=False)).to_be_visible()
+            expect(page.get_by_role("button", name="Найти решение")).to_be_hidden()
+            page.goto(url + "/solver.html#task=" + unsolvable)
+            expect(page.get_by_text("Эту задачу нельзя собрать.")).to_be_visible()
+            expect(page.get_by_role("group", name="Поле 4 на 4")).to_be_visible()
+            expect(page.get_by_role("button", name="Найти решение")).to_be_hidden()
+            page.goto(url + "/solver.html#task=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0")
+            expect(page.get_by_text("Задача уже решена.")).to_be_visible()
+            page.goto(url + "/solver.html#task=" + hard)
+            page.get_by_role("button", name="Найти решение").tap()
+            page.get_by_role("button", name="Отменить").tap()
+            expect(page.get_by_text("Поиск отменён.")).to_be_visible()
+            page.get_by_role("button", name="Найти решение").tap()
+            expect(page.get_by_text(re.compile(r"Ход 0 из \d+"))).to_be_visible(timeout=45000)
+            count = int(page.locator("#count").inner_text().rsplit(" ",1)[-1])
+            assert 80 <= count <= 115
+            page.get_by_role("button", name="В конец").tap()
+            assert board(page, "#board .cell") == [*range(1,16),0]
+            print(f"Hard board: verified solution in {count} moves")
             assert not errors, errors
             browser.close()
     finally:
         server.shutdown()
-print("Mobile smoke passed: version, layout, legal move, reload, trainer")
+print("Mobile smoke passed: menu, rules, trainer, transfer, persistence, paste, validation, cancel and replay")
