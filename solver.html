@@ -133,7 +133,7 @@
   [data-theme=poster] {
     .top { border-bottom:3px solid; padding-bottom:calc(var(--gap)*.22) }
     .top p,#count,#replace { color:var(--action) }
-    h1 { font-size:clamp(28px,9.7vw,43px); font-weight:775; letter-spacing:-.062em }
+    h1 { font-size:clamp(28px,min(9.7vw,var(--width) / 7.6),43px); font-weight:775; letter-spacing:-.062em }
     .cell:not(.empty) { -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px) }
     #board:not(.preview-moon) {
       background-color:#d0cfcb; border:1px solid var(--ink);
@@ -142,9 +142,15 @@
     #moon { opacity:.78 }
     #board:not(.preview-moon):after {
       content:''; position:absolute; inset:0; pointer-events:none; z-index:3;
-      background:linear-gradient(to right,transparent calc(100% - 1px),var(--ink) 0) 0 0/25% 100%,
-        linear-gradient(to bottom,transparent calc(100% - 1px),var(--ink) 0) 0 0/100% 25%;
-      clip-path:inset(0 1px 1px 0);
+      /* Draw only the six interior lines. Repeated fractional tiles drift in WebKit. */
+      --rule:linear-gradient(var(--ink),var(--ink));
+      background:
+        var(--rule) 25% 0 / 1px 100% no-repeat,
+        var(--rule) 50% 0 / 1px 100% no-repeat,
+        var(--rule) 75% 0 / 1px 100% no-repeat,
+        var(--rule) 0 25% / 100% 1px no-repeat,
+        var(--rule) 0 50% / 100% 1px no-repeat,
+        var(--rule) 0 75% / 100% 1px no-repeat;
     }
     main:has(#replay:not([hidden])) {
       header { order:-2 }
@@ -247,6 +253,7 @@
     :root[data-theme] .reading { font-size:14px }
     :root[data-theme] h1 { padding-block:4px }
     :root[data-theme] #play { max-width:58px }
+    :root[data-theme=halo] #play { max-height:58px }
   }
   @media (prefers-contrast:more),(prefers-reduced-transparency:reduce) {
     :root[data-theme] .cell:not(.empty,.lit) { --tile:#faf9f7 }
@@ -400,7 +407,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </nav>
   </section>
   <button id="replace" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h19l-5-5M22 17H3l5 5"/></svg>Заменить задачу</button>
-  <footer>Версия 0.3.0-rc.4</footer>
+  <footer>Версия 0.3.0-rc.6</footer>
 </main>
 <script>
   "use strict";

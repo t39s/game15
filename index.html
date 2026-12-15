@@ -125,7 +125,7 @@ main.face,.sheet{position:absolute;left:max(0px,(100% - var(--fit-w))/2);top:max
 .face.k4 .new{left:22px;right:22px;height:60px;font-size:23px;font-weight:480;justify-content:space-between;top:668px;border-top:1px solid #fff7}
 .face.k4 .tri{width:20px;height:22px;background:#ededed;clip-path:polygon(0 0,100% 50%,0 100%)}
 .face.k4 .ver{left:22px;width:auto;font-size:12px}
-.face.k5{background:radial-gradient(ellipse 295px 346px at 50% 49%,#373742,#0d0d12 77%,#070709);letter-spacing:.015em}
+.face.k5{background:var(--sky);--sky:radial-gradient(ellipse 295px 346px at 50% 49%,#373742,#0d0d12 77%,#070709);letter-spacing:.015em}
 .face.k5 .title{top:103px;left:0;width:100%;font-size:25px;letter-spacing:.095em;font-weight:450}
 .face.k5 .menu{top:47px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff38;background:linear-gradient(160deg,#fff1,transparent)}
 .face.k5 .menu svg{width:18px}
@@ -135,7 +135,7 @@ main.face,.sheet{position:absolute;left:max(0px,(100% - var(--fit-w))/2);top:max
 .face.k5 .cell{font-weight:490;font-size:30px;text-shadow:0 1px 4px #0009;border-radius:17px;background:linear-gradient(155deg,#ffffff19,#12121a5c 35%,#0b0b1466);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);box-shadow:inset 0 .75px 1px #fff9,inset 0 -.5px 1px #ffffff3b,0 3px 9px #11111b1a}
 .face.k5 .new{top:650px;left:89px;right:89px;height:53px;letter-spacing:.03em;font-size:16px;border-radius:48px;color:#1b1b1c;background:linear-gradient(174deg,#fff,#e2e2e6);box-shadow:0 3px 18px #ececff40,0 2px 55px #dddfff25}
 .face.k5 .ver{bottom:51px;letter-spacing:.06em;font-size:11.5px}
-.face.k5 .light{background:radial-gradient(circle 272px at 188px 395px,#ffffffe0 58%,#ffffffdd 60%,#ffffff73 62%,#ffffff4d 65%,#ffffff28 71%,#ffffff10 80%,transparent 99%)}
+.face.k5 .light{background:var(--glow);--glow:radial-gradient(circle 272px at 50% 395px,#ffffffe0 58%,#ffffffdd 60%,#ffffff73 62%,#ffffff4d 65%,#ffffff28 71%,#ffffff10 80%,transparent 99%)}
 .face.k5 .moon{box-shadow:inset 0 0 23px #ffffff33,inset -2px 0 7px #ffffffe8,0 0 2px 1px white,3px 1px 9px 1px #ffffffc9}
 .face .light,.face .poster,.face .meter,.face .frieze{pointer-events:none}
 body:not(.short) :is(#space,dialog){overflow:hidden}
@@ -145,7 +145,15 @@ main.face .menu,main.face .title{margin-top:calc(-.235 * var(--cut))}
 main.face .menu{width:54px;height:54px;right:19px}
 main.face.k1 .menu{width:54px;height:54px}
 main.face.k2 .title{margin-top:calc(-.668 * var(--cut))}
-main.face.k2 .poster{margin-top:calc(-.668 * var(--cut))}
+/* Keep the controls on the design grid, but let the artwork reach the viewport. */
+main.face:is(.k2,.k5){overflow:visible}
+main.face.k5,main.face.k5 .light{background:none}
+main.face.k5:before,main.face.k5 .light:before{
+ content:'';position:absolute;inset:0 -110px;pointer-events:none;background:var(--sky)
+}
+main.face.k5:before{z-index:-1}
+main.face.k5 .light:before{background:var(--glow)}
+main.face.k2 .poster{overflow:visible;margin-top:calc(-.668 * var(--cut))}
 main.face.k2 .board{margin-top:calc(-.73 * var(--cut))}
 main.face.k1 .meter{height:calc(122px - var(--cut)*.11)}
 main.face.k1 .moon{width:calc(102px - var(--cut)*.11);left:calc(12px + var(--cut)*.055)}
@@ -213,6 +221,7 @@ main.face.k5 .board,main.face.k5 .light{margin-top:calc(-.5 * var(--cut))}
 .k2 .visual{top:calc(456px - var(--cut)*.42);width:630px;height:630px;border-radius:50%;background:url(moon.webp) center/cover;left:-316px;filter:grayscale(1)}
 .k2 .menu-items,.k2 .confirm{top:calc(144px - var(--cut)*.22);bottom:auto}
 .k2 .menu-items>*{font-weight:600;font-size:24px;letter-spacing:-.05em;height:calc(72px - var(--cut)*.13);border-color:#ffffff75}
+.k2 .menu-items>*:focus-visible{outline-offset:3px;position:relative;z-index:1}
 .k2 .menu-items>*:before{content:'0' counter(rows);font-size:12px;letter-spacing:-.02em;color:#c3c4cb;margin-right:5px}
 .k2 .menu-items svg,.k5 .menu-items svg{display:none}
 .k2 .menu-items>*:last-child{border-bottom:1px solid #ffffff75}
@@ -376,7 +385,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  <div class="art" aria-hidden="true"></div>
  <div id="grid" class="board" role="group" aria-label="Игровое поле 4 на 4"></div>
  <button class="new" id="new"><svg class="reset" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6a9 9 0 1 1-2 10M6 1v6h6"/></svg>Новая игра<svg class="arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3l9 9-9 9"/></svg><span class="tri"></span></button>
- <footer class="game-version ver"><small>Версия 0.3.0-rc.4</small></footer>
+ <footer class="game-version ver"><small>Версия 0.3.0-rc.6</small></footer>
 </main>
 </div>
 <p id="notice" role="status"></p>
