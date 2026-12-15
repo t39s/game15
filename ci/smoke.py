@@ -95,13 +95,24 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert page.locator("#replace").bounding_box()["y"] + page.locator("#replace").bounding_box()["height"] <= 667
             assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
             expect(page.locator("#board .lit")).to_have_text("15")
+            expect(page.locator("footer")).to_have_text("Версия 0.2.0-rc.3")
+            normal = page.locator("#board .cell").first
+            highlighted = page.locator("#board .lit")
+            hole = page.locator("#board .empty")
+            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.5)"
+            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.5)"
+            assert hole.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
+            assert hole.evaluate("(el) => getComputedStyle(el).boxShadow") == "none"
+            assert all(el.evaluate("(e) => getComputedStyle(e).opacity") == "1" for el in [normal, highlighted])
             page.get_by_role("button", name="Следующий ход").tap()
             expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible()
             assert board(page, "#board .cell") == [*range(1,16),0]
             page.get_by_role("button", name="Предыдущий ход").tap()
             assert board(page, "#board .cell") == list(map(int,one.split(",")))
             page.get_by_role("button", name="Воспроизвести").tap()
+            expect(page.locator("#board .lit")).to_have_text("15", timeout=2500)
             expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible(timeout=3500)
+            expect(page.locator("#board .empty")).to_be_visible()
 
             page.get_by_role("button", name="Повторить сначала").tap()
             page.get_by_role("button", name="Заменить задачу").tap()
