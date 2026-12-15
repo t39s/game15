@@ -37,6 +37,10 @@ jobs:
             test -f "$name" && test ! -L "$name"
             cp "$name" public/
           done
+          if [[ -e solver.html || -L solver.html ]]; then
+            test -f solver.html && test ! -L solver.html
+            cp solver.html public/
+          fi
           if [[ -z "$RUN_ID" ]]; then
             develop_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha 2>/dev/null || true)"
             if [[ -n "$develop_sha" ]]; then
@@ -61,13 +65,15 @@ jobs:
             echo "No retained candidate artifact; only stable is packaged."
             exit 0
           fi
-          for name in COMMIT SHA256SUMS index.html trainer.html moon.webp; do
+          files=(index.html trainer.html moon.webp)
+          if [[ -e candidate/solver.html || -L candidate/solver.html ]]; then files+=(solver.html); fi
+          for name in COMMIT SHA256SUMS "${files[@]}"; do
             test -f "candidate/$name" && test ! -L "candidate/$name"
           done
           test "$(cat candidate/COMMIT)" = "$VERIFIED_SHA"
-          (cd candidate && sha256sum index.html trainer.html moon.webp | cmp - SHA256SUMS)
+          (cd candidate && sha256sum "${files[@]}" | cmp - SHA256SUMS)
           mkdir public/preview
-          cp candidate/{index.html,trainer.html,moon.webp,COMMIT} public/preview/
+          for name in "${files[@]}" COMMIT; do cp "candidate/$name" public/preview/; done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public/
