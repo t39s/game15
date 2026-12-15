@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0-rc.7"
+            release = "Версия 0.3.0-rc.8"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -165,10 +165,14 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             expect(page.locator("#explain")).not_to_have_attribute("open", "")
             page.locator("#explain summary").tap()
             expect(page.locator("#tip")).to_be_visible()
-            page.locator("#results summary").tap()
             expect(page.locator("#progress")).to_have_text("0 / 17")
+            expect(page.locator("#independentCount")).to_have_text("0 / 17")
+            expect(page.locator("#optimalCount")).to_have_text("0 / 17")
             expect(page.locator("#record")).to_be_hidden()
-            expect(page.locator("#results")).not_to_contain_text("Лишних ходов")
+            page.locator("#progressDetails summary").tap()
+            expect(page.locator("#record")).to_have_text("Не пройдено")
+            expect(page.locator("#bestIndependent")).to_have_text("—")
+            expect(page.locator("#attempts")).to_be_visible()
             old_exercise = page.locator("#exercise").input_value()
             old_remaining = int(page.locator("#remaining").inner_text())
             page.get_by_role("button", name="Подсказка", exact=True).tap()
@@ -199,8 +203,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.reload()
             expect(page.locator("#progress")).to_have_text("1 / 17")
             expect(page.locator("#remaining")).to_have_text("0")
-            page.locator("#results summary").tap()
-            expect(page.locator("#record")).to_have_text("Это упражнение: с помощью")
+            expect(page.locator("#independentCount")).to_have_text("0 / 17")
+            expect(page.locator("#optimalCount")).to_have_text("0 / 17")
+            if not page.locator("#progressDetails").evaluate("(details) => details.open"):
+                page.locator("#progressDetails summary").tap()
+            expect(page.locator("#record")).to_have_text("С помощью")
+            expect(page.locator("#bestMoves")).to_have_text("4")
+            expect(page.locator("#bestIndependent")).to_have_text("—")
+            expect(page.locator("#exerciseMinimum")).to_have_text("4")
+            expect(page.locator("#demoCount")).to_have_text("4")
             expect(page.locator("#clearProgress")).to_be_visible()
             page.once("dialog", lambda dialog: dialog.dismiss())
             page.locator("#clearProgress").tap()
@@ -209,6 +220,17 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.tap("#next")
             expect(page.locator("#exercise")).to_have_value("1")
             expect(page.locator("#step")).to_be_enabled()
+            for tile in (12, 15, 11, 12):
+                page.locator("#board").get_by_role("button", name=re.compile(rf"^Плитка {tile}(?:,|$)")).tap()
+            expect(page.locator("#progress")).to_have_text("2 / 17")
+            expect(page.locator("#independentCount")).to_have_text("1 / 17")
+            expect(page.locator("#optimalCount")).to_have_text("1 / 17")
+            page.reload()
+            expect(page.locator("#independentCount")).to_have_text("1 / 17")
+            if not page.locator("#progressDetails").evaluate("(details) => details.open"):
+                page.locator("#progressDetails summary").tap()
+            expect(page.locator("#record")).to_have_text("Самостоятельно и оптимально")
+            expect(page.locator("#bestIndependent")).to_have_text("4")
             page.go_back()
             with page.expect_navigation():
                 menu().get_by_role("link", name="Решатель задач").tap()
