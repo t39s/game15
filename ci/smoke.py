@@ -26,10 +26,25 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.2.0"
+            release = "Версия 0.2.1"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
+            position = page.evaluate("""() => {
+                const b = document.querySelector('#new').getBoundingClientRect();
+                const v = document.querySelector('.game-version small').getBoundingClientRect();
+                const safe = parseFloat(getComputedStyle(document.body).paddingBottom);
+                return { distances: [v.top + v.height / 2 - b.bottom, innerHeight - safe - v.top - v.height / 2] };
+            }""")
+            assert abs(position["distances"][0] - position["distances"][1]) <= 2, position
+            def button_shape(selector):
+                return page.locator(selector).evaluate("""el => {
+                    const r = el.getBoundingClientRect();
+                    return [r.width, r.height, getComputedStyle(el).borderRadius];
+                }""")
+            button_before = button_shape("#help")
+            assert button_before[:2] == [44, 44]
+            expect(page.locator("#help")).to_have_text("☰")
             assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
             assert page.request.get(url + "/moon.webp").ok
             cells = page.locator("#grid > *")
@@ -47,6 +62,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 return page.get_by_role("dialog", name="Меню")
 
             m = menu()
+            assert button_shape("#game-menu .menu-close") == button_before
             assert m.locator("nav").locator("button, a").all_text_contents() == [
                 "Правила игры", "Тренажер навыков", "Решатель задач"]
             m.get_by_role("button", name="Правила игры").tap()
@@ -59,6 +75,35 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 menu().get_by_role("link", name="Тренажер навыков").tap()
             assert page.url.endswith("/trainer.html")
             expect(page.locator("main footer")).to_have_text(release)
+            expect(page.get_by_role("heading", name="Тренажёр навыков", level=1)).to_be_visible()
+            expect(page.locator("#board .tile")).to_have_count(16)
+            assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
+            assert page.locator("#hint").bounding_box()["y"] + page.locator("#hint").bounding_box()["height"] <= 667
+            assert page.locator("#hint").bounding_box()["height"] >= 44
+            assert page.locator("#step").bounding_box()["height"] >= 44
+            expect(page.locator("#explain")).not_to_have_attribute("open", "")
+            page.locator("#explain summary").tap()
+            expect(page.locator("#tip")).to_be_visible()
+            page.locator("#results summary").tap()
+            expect(page.locator("#record")).to_be_visible()
+            old_exercise = page.locator("#exercise").input_value()
+            old_remaining = int(page.locator("#remaining").inner_text())
+            page.get_by_role("button", name="Подсказка", exact=True).tap()
+            expect(page.locator("#hintText")).to_contain_text("Оптимальный ход")
+            expect(page.locator("#board .hint")).to_have_count(1)
+            page.get_by_role("button", name="Показать ход", exact=True).tap()
+            expect(page.locator("#count")).to_have_text("1")
+            expect(page.locator("#remaining")).to_have_text(str(old_remaining - 1))
+            page.reload()
+            assert page.locator("#exercise").input_value() == old_exercise
+            expect(page.locator("#count")).to_have_text("1")
+            page.get_by_role("button", name="Отмена", exact=True).tap()
+            expect(page.locator("#count")).to_have_text("2")
+            expect(page.locator("#remaining")).to_have_text(str(old_remaining))
+            page.get_by_role("button", name="Заново", exact=True).tap()
+            expect(page.locator("#count")).to_have_text("0")
+            page.get_by_role("button", name="Следующее упражнение", exact=True).tap()
+            assert page.locator("#exercise").input_value() != old_exercise
             page.go_back()
             with page.expect_navigation():
                 menu().get_by_role("link", name="Решатель задач").tap()
@@ -103,10 +148,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             hole = page.locator("#board .empty")
             def solver_shadow_pixel():
                 return page.locator("#moon").evaluate("(el) => Array.from(el.getContext('2d').getImageData(180, 180, 1, 1).data)")
+            page.wait_for_function("""() => document.querySelector('#moon').getContext('2d').getImageData(180,180,1,1).data[3] === 255""")
             shade = solver_shadow_pixel()
-            assert shade == [71, 89, 107, 255]  # exact board background
-            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.6)"
-            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.7)"
+            def check_shadow(actual, lit):
+                gray = [71, 89, 107]
+                assert actual[3] == lit[3] == 255
+                assert all(abs(actual[i] - (gray[i] * 0.9 + lit[i] * 0.1)) <= 2 for i in range(3)), (actual, lit)
+                assert actual[:3] != gray and actual[:3] != lit[:3]
+            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.75)"
+            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.75)"
             assert hole.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
             assert hole.evaluate("(el) => getComputedStyle(el).boxShadow") == "none"
             assert all(el.evaluate("(e) => getComputedStyle(e).opacity") == "1" for el in [normal, highlighted])
@@ -114,7 +164,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible()
             page.wait_for_function("""() => document.querySelector('#moon').getContext('2d').getImageData(180,180,1,1).data[3] === 255""")
             lit_center = solver_shadow_pixel()
-            assert lit_center != shade
+            check_shadow(shade, lit_center)
             original_center = page.evaluate("""async () => {
                 const photo = new Image();
                 photo.src = 'moon.webp';
@@ -153,9 +203,22 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             expect(page.get_by_text("Ход 1 из 2", exact=True)).to_be_visible()
             split = page.locator("#moon").evaluate("""el => {
                 const paint = el.getContext('2d');
-                return [90,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
+                return [90,176,180,184,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
             }""")
-            assert split[0] == shade and split[1] != shade and split[1][3] == 255, split
+            page.get_by_role("button", name="Следующий ход").tap()
+            expect(page.get_by_text("Решено · 2 хода", exact=True)).to_be_visible()
+            full = page.locator("#moon").evaluate("""el => {
+                const paint = el.getContext('2d');
+                return [90,176,180,184,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
+            }""")
+            check_shadow(split[0], full[0])
+            assert split[-1] == full[-1], (split, full)
+            def shadow_weight(observed, bright):
+                gray = [71, 89, 107]
+                i = max(range(3), key=lambda k: abs(bright[k] - gray[k]))
+                return (bright[i] - observed[i]) / (bright[i] - gray[i])
+            weights = [shadow_weight(s, f) for s, f in zip(split[1:-1], full[1:-1])]
+            assert 0.58 < weights[0] < 0.8 and .35 < weights[1] < .51 and .08 < weights[2] < .28, weights
 
             page.goto(url + "/solver.html#task=" + one.replace("14,0","13,0"))
             expect(page.get_by_text("Числа не должны повторяться.", exact=False)).to_be_visible()
