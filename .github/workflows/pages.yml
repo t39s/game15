@@ -1,0 +1,86 @@
+name: Publish game15 Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Verify game15 candidate"]
+    branches: [develop]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: game15-pages
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Package stable and the verified current Preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          mkdir public
+          for name in index.html trainer.html moon.webp; do
+            test -f "$name" && test ! -L "$name"
+            cp "$name" public/
+          done
+          if [[ -z "$RUN_ID" ]]; then
+            develop_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha 2>/dev/null || true)"
+            if [[ -n "$develop_sha" ]]; then
+              RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?branch=develop&status=success&head_sha=$develop_sha&per_page=1" --jq '.workflow_runs[0].id // empty')"
+              VERIFIED_SHA="$develop_sha"
+            fi
+          fi
+          if [[ -z "$RUN_ID" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then exit 1; fi
+            echo "No verified current candidate; only stable is packaged."
+            exit 0
+          fi
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$VERIFIED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
+          if [[ "$current" != "$VERIFIED_SHA" ]]; then
+            echo "Ignoring results for a superseded candidate."
+            if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then exit 1; fi
+            exit 0
+          fi
+          if ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n "game15-candidate-$VERIFIED_SHA" -D candidate; then
+            if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then exit 1; fi
+            echo "No retained candidate artifact; only stable is packaged."
+            exit 0
+          fi
+          for name in COMMIT SHA256SUMS index.html trainer.html moon.webp; do
+            test -f "candidate/$name" && test ! -L "candidate/$name"
+          done
+          test "$(cat candidate/COMMIT)" = "$VERIFIED_SHA"
+          (cd candidate && sha256sum index.html trainer.html moon.webp | cmp - SHA256SUMS)
+          mkdir public/preview
+          cp candidate/{index.html,trainer.html,moon.webp,COMMIT} public/preview/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public/
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
