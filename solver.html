@@ -64,7 +64,7 @@
   button:active:enabled { filter:brightness(.88) }
   :is(a,button,textarea):focus-visible { outline:2px solid var(--action); outline-offset:2px }
   svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.75; fill:none; flex:none }
-  .top,.top a,.top p,.reading,#cue,#replace { display:flex; align-items:center; gap:7px }
+  .top,.top a,.top p,.reading,#replace { display:flex; align-items:center; gap:7px }
   .top,.reading { justify-content:space-between }
   .top a { min-height:44px; font-size:15px; font-weight:640; letter-spacing:-.03em }
   .top p { font-size:10.5px; font-weight:710; letter-spacing:.095em }
@@ -87,20 +87,10 @@
   }
   .cell.empty { background:transparent; box-shadow:none }
   .cell.lit { background:var(--signal); color:var(--on-signal) }
-  .cell.lit:after {
-    content:''; position:absolute; width:14%; height:16%; right:9%; top:8%;
-    background:currentColor; transform:rotate(var(--turn));
-    clip-path:polygon(44% 0,56% 0,56% 76%,88% 46%,96% 55%,50% 100%,4% 55%,12% 46%,44% 76%);
-  }
   #replay { display:contents }
   #meter { margin-top:calc(2px + 1.22 * var(--gap)) }
   .reading { min-height:36px; letter-spacing:-.02em; white-space:nowrap; font-size:15px; font-weight:550 }
   #count strong { font-size:1.6em; letter-spacing:-.055em; margin:0 .06em; line-height:1 }
-  #cue { font-size:13px; font-weight:600 }
-  #cue svg {
-    height:23px; width:23px; padding:3px; border-radius:50%; transform:rotate(var(--turn));
-    background:var(--signal); color:var(--on-signal); stroke-width:1.6;
-  }
   .track { position:relative; display:flex; align-items:center; height:16px; margin-top:calc(.48 * var(--gap)) }
   progress {
     display:block; appearance:none; -webkit-appearance:none; width:100%; height:4px;
@@ -215,7 +205,6 @@
       box-shadow:0 2px 0 #0002,0 4px 5px #17171240,inset 0 1px 0 #fff8,inset 0 -2px 2px #0001;
       -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
     }
-    .cell.lit:after { right:10%; top:9% }
     .track { height:18px; background:repeating-linear-gradient(90deg,#999a94 0 2px,transparent 2px 7.142857%) 0 3px/25% 8px repeat-x,
       repeating-linear-gradient(90deg,#999a94 0 2px,transparent 2px 7.142857%) 0 3px/100% 13px no-repeat }
     progress { height:18px; --line:transparent; --fill:var(--ink);
@@ -256,8 +245,6 @@
   @media (max-width:350px), (max-height:590px) {
     :root[data-theme] nav { gap:4px }
     :root[data-theme] .reading { font-size:14px }
-    #cue { font-size:12px; gap:4px }
-    #cue svg { width:20px; height:20px }
     :root[data-theme] h1 { padding-block:4px }
     :root[data-theme] #play { max-width:58px }
   }
@@ -401,10 +388,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div id="meter">
       <div class="reading">
         <p id="count" aria-live="polite"></p>
-        <span id="cue" role="img" hidden>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v19M4 13l8 8 8-8"/></svg>
-          <span id="target"></span>
-        </span>
       </div>
       <div class="track"><progress id="progress" value="0" aria-label="Прогресс повтора"></progress></div>
     </div>
@@ -417,7 +400,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </nav>
   </section>
   <button id="replace" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h19l-5-5M22 17H3l5 5"/></svg>Заменить задачу</button>
-  <footer>Версия 0.3.0-rc.3</footer>
+  <footer>Версия 0.3.0-rc.4</footer>
 </main>
 <script>
   "use strict";
@@ -512,8 +495,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     ctx.drawImage(shadowMask, 0, 0, 360, 360);
   }
 
-  // Show the next tile continuously. The timed cue on the board lasts 500 ms.
-  // Stepping backwards reverses the direction and can change which tile moves.
   function updateMeter(ending) {
     const count = get("count");
     if (total && step === total) {
@@ -522,18 +503,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const current = document.createElement("strong");
       current.textContent = step;
       count.replaceChildren("Ход ", current, " из " + total);
-    }
-    const tile = manual ? manual.tile : moves[step];
-    get("cue").hidden = !tile;
-    if (tile) {
-      const board = frames[step];
-      const delta = board.indexOf(0) - board.indexOf(tile);
-      const [degrees, direction] = {
-        4:[0,"вниз"], "-4":[180,"вверх"], 1:[-90,"вправо"], "-1":[90,"влево"]
-      }[delta];
-      document.querySelector("main").style.setProperty("--turn", degrees + "deg");
-      get("target").textContent = "Плитка " + tile;
-      get("cue").setAttribute("aria-label", "Плитка " + tile + " " + direction);
     }
     get("progress").value = step;
     get("meter").style.setProperty("--progress", (total ? 100 * step / total : 0) + "%");
