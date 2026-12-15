@@ -141,7 +141,7 @@ dialog { background: #20212b; }
 </div>
 <button id="new">Новая игра</button>
 <p id="notice" role="status"></p>
-<footer class="game-version"><small>Версия 0.2.0-rc.1</small></footer>
+<footer class="game-version"><small>Версия 0.2.0-rc.5</small></footer>
 </main>
 <dialog id="game-menu" aria-labelledby="game-menu-title">
 <div class="menu-head"><h2 id="game-menu-title">Меню</h2><button class="menu-close" type="button" aria-label="Закрыть меню">×</button></div>
@@ -227,7 +227,7 @@ function createMoon(canvas) {
     }
 
     const angle = Math.PI * progress;
-    const terminator = Math.cos(angle);
+    const terminator = 1 - 2 * progress;
     const fade = Math.max(.5, maskSize * .054 * Math.sin(angle));
     for (let row = 0; row < maskSize; row++) {
       const start = center + rowRadius[row] * terminator - fade / 2;
