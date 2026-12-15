@@ -2,92 +2,93 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Пятнадцать · Решатель задач</title>
+<meta name="theme-color" content="#c7d0d9">
 <style>
-  :root { color-scheme: dark; --gold: #f6cb78; }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
+  :root {
+    color-scheme: light; --bg:#c7d0d9; --surface:#e2e8ee; --ink:#172a3b;
+    --muted:#526478; --blue:#245b86; --line:#b9c5d0; --tile:#dce4eb;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body {
-    min-height: 100svh; margin: 0; color: #f4f6fb;
-    background: radial-gradient(ellipse at top, #263552, #101522 65%);
-    font: 16px system-ui, sans-serif;
+    min-height:100vh; min-height:100svh; margin:0; color:var(--ink); background:var(--bg);
+    padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
+      max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    font:16px/1.35 system-ui,sans-serif;
   }
-  main { width: min(100%, 420px); margin: auto; padding: 22px 16px; }
-  header { text-align: center; margin-bottom: 16px; }
-  header p { color: var(--gold); margin: 0; letter-spacing: .12em; font-size: .75rem; }
-  h1 { font-size: clamp(2rem, 8vw, 2.7rem); margin: .15em 0; }
-  #board.preview-moon { border-color: transparent; background: none; }
-  .preview-moon #moon { opacity: .94; }
-  #input-box { display: grid; gap: 8px; }
-  #paste { font-size: 1rem; color: #211708; background: var(--gold); border-color: transparent; }
-  #task-input { width: 100%; padding: 10px 12px; min-height: 48px; resize: vertical; font: inherit; color: inherit; background: #121925; border: 1px solid #53627d; border-radius: 12px; }
-  #task-input::placeholder { color: #b9c4da; }
-  #task-status { text-align: center; margin: 0 0 10px; color: #f3d9aa; font-size: .9rem; }
-  #task-status:empty { display: none; }
-  footer { margin-top: 16px; text-align: center; color: #b9c4da; }
-  footer a { display: inline-grid; place-items: center; min-height: 44px; color: inherit; }
-  footer small { display: block; }
+  main { width:min(100%,420px); margin:auto; padding:16px 18px 22px; border:1px solid var(--line); border-radius:20px; background:var(--surface); }
+  header { border-bottom:1px solid var(--line); margin-bottom:16px; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .top p { margin:0; font-size:.685rem; font-weight:700; letter-spacing:.03em; color:var(--muted); }
+  .top a { color:var(--blue); text-decoration:none; font-weight:700; min-height:44px; display:inline-flex; align-items:center; padding:0 6px; gap:8px; }
+  .top a svg { fill:none; stroke:currentColor; stroke-width:2; width:12px; height:16px; flex:none; }
+  h1 { font-size:clamp(1.25rem,6.65vw,1.65rem); line-height:1.16; margin:17px 0 13px; }
   #board {
-    position: relative; isolation: isolate; display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
-    aspect-ratio: 1; padding: 9px; border-radius: 20px;
-    background: #121925; border: 1px solid #36435a;
+    position:relative; isolation:isolate; display:grid;
+    grid-template:repeat(4,minmax(0,1fr))/repeat(4,minmax(0,1fr)); gap:7px;
+    aspect-ratio:1; padding:8px; border-radius:14px; background:#47596b;
   }
+  #board.preview-moon { width:min(100%,286px); margin:0 auto; background:none; }
   #moon {
-    position: absolute; z-index: -1; inset: 3%; width: 94%; height: 94%;
-    border-radius: 50%; pointer-events: none;
-    background: url("moon.webp") center / cover no-repeat, radial-gradient(circle at 34% 30%, #aeb8c7, #707e93 58%, #38455b);
+    position:absolute; z-index:-1; inset:6.5%; width:87%; height:87%;
+    border-radius:50%; pointer-events:none; opacity:.58;
+    background:url("moon.webp") center / cover no-repeat, radial-gradient(circle at 34% 30%, #aeb8c7, #707e93 58%, #38455b);
   }
-  .cell {
-    display: grid; place-items: center; border-radius: 11px;
-    background: #263857be; font-size: clamp(1.35rem, 6.6vw, 2.2rem);
-    font-weight: 680; box-shadow: inset 0 1px 0 #ffffff25;
+  .preview-moon #moon { inset:3%; width:94%; height:94%; opacity:1; }
+  .cell { display:grid; place-items:center; border-radius:8px; background:var(--tile); font-size:clamp(1.2rem,7vw,1.85rem); font-weight:750; font-variant-numeric:tabular-nums; }
+  .empty { background:#354759; box-shadow:inset 0 0 0 1px #a0b0bf; }
+  .lit { background:#ecd39c; box-shadow:inset 0 0 0 2px #a87311; }
+  #input-box { display:grid; gap:12px; margin-top:12px; }
+  #empty-title { margin:0; text-align:center; font-weight:700; }
+  #task-input { width:100%; min-height:48px; padding:10px 12px; resize:vertical; font:inherit; color:inherit; background:#f0f3f6; border:1px solid #8499aa; border-radius:10px; }
+  #task-input::placeholder { color:var(--muted); }
+  #task-status, #search { margin:8px 0 0; color:var(--muted); text-align:center; font-size:.875rem; }
+  #task-status:empty, #search:empty { display:none; }
+  footer { margin-top:12px; text-align:center; font-size:.75rem; color:var(--muted); }
+  button { min-height:49px; min-width:0; border:1px solid #8499aa; border-radius:10px; background:#dae3eb; color:var(--blue); font:700 1rem system-ui; touch-action:manipulation; cursor:pointer; }
+  button:disabled { background:#d7e0e8; border-color:#adbac6; color:#738393; cursor:default; }
+  :is(a,button,textarea):focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+  #play, #solve, #paste { color:white; background:var(--blue); border-color:transparent; }
+  #solve, #replace { width:100%; margin-top:13px; }
+  #replace { min-height:44px; }
+  #solve.cancel { color:var(--blue); background:#dae3eb; border-color:#8499aa; }
+  #count { margin:9px 0 0; text-align:center; font-weight:750; font-variant-numeric:tabular-nums; }
+  nav { display:grid; grid-template-columns:1fr 1fr 1.24fr 1fr 1fr; gap:7px; margin-top:8px; }
+  nav button { display:grid; place-items:center; }
+  nav svg { width:23px; height:23px; display:block; fill:currentColor; }
+  nav .chevron { line-height:1; font-size:1.32rem; }
+  progress { display:block; width:100%; height:4px; margin:10px 0 0; appearance:none; -webkit-appearance:none; border:0; border-radius:999px; background:#aebdcb; color:var(--blue); }
+  progress::-webkit-progress-bar { background:#aebdcb; border-radius:999px; }
+  progress::-webkit-progress-value { background:var(--blue); border-radius:999px; }
+  progress::-moz-progress-bar { background:var(--blue); border-radius:999px; }
+  @media (max-height:700px) {
+    body { padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom)); }
+    main { padding-block:10px 14px; }
+    header { margin-bottom:12px; }
+    h1 { margin:9px 0 11px; }
   }
-  .empty { background: transparent; box-shadow: none; }
-  .lit { background: var(--gold); color: #211708; box-shadow: inset 0 0 0 2px #fff0c8; }
-  nav {
-    display: grid; grid-template-columns: 1fr 1fr 1.28fr 1fr 1fr;
-    gap: 7px; margin-top: 12px;
-  }
-  button {
-    min-height: 49px; min-width: 0; border: 1px solid #36435a;
-    border-radius: 12px; background: #1a2133; color: inherit;
-    font: 600 1.4rem system-ui; touch-action: manipulation; cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  button:disabled { opacity: .42; cursor: default; }
-  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-  nav button { display: grid; place-items: center; }
-  nav svg { width: 24px; height: 24px; display: block; fill: currentColor; }
-  nav .chevron { line-height: 1; }
-  #play, #solve { color: #211708; background: var(--gold); border-color: transparent; }
-  #solve { width: 100%; margin-top: 13px; font-size: 1rem; }
-  #solve.cancel { color: #f4f6fb; background: #1a2133; border-color: #68758d; }
-  #search { margin: 8px 0 0; color: #b9c4da; font-size: .88rem; text-align: center; }
-  #search:empty { display: none; }
-  progress {
-    display: block; width: 100%; height: 4px; margin: 11px 0 0;
-    appearance: none; -webkit-appearance: none; border: 0;
-    border-radius: 999px; background: #36435a; color: var(--gold);
-  }
-  progress::-webkit-progress-bar { background: #36435a; border-radius: 999px; }
-  progress::-webkit-progress-value { background: var(--gold); border-radius: 999px; }
-  progress::-moz-progress-bar { background: var(--gold); border-radius: 999px; }
-  #count { color: #b9c4da; margin: 9px 0 0; text-align: center; font-size: .95rem; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
 <main>
-  <header><p>ПЯТНАДЦАТЬ</p><h1>Решатель задач</h1></header>
-  <section id="input-box" aria-label="Ввод готовой задачи">
-    <button id="paste" type="button">Вставить задачу</button>
-    <textarea id="task-input" aria-label="Строка задачи" aria-describedby="task-status" inputmode="none" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Или вставь строку в это поле"></textarea>
-  </section>
-  <p id="task-status" role="status"></p>
+  <header>
+    <div class="top">
+      <a href="./"><svg aria-hidden="true" viewBox="0 0 12 16"><path d="m8 3-5 5 5 5"/></svg>К игре</a>
+      <p>ПЯТНАДЦАТЬ</p>
+    </div>
+    <h1>Решатель задач</h1>
+  </header>
   <div id="board" class="preview-moon" role="group" aria-label="Полная Луна">
     <canvas id="moon" width="360" height="360" aria-hidden="true"></canvas>
   </div>
+  <section id="input-box" aria-label="Ввод готовой задачи">
+    <p id="empty-title">Задача не загружена</p>
+    <button id="paste" type="button">Вставить задачу</button>
+    <textarea id="task-input" aria-label="Строка задачи" aria-describedby="task-status" inputmode="none" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Вставь готовую строку задачи" hidden></textarea>
+  </section>
+  <p id="task-status" role="status"></p>
   <section id="search-box" aria-label="Поиск решения" hidden>
     <button id="solve" type="button">Найти решение</button>
     <p id="search" role="status"></p>
@@ -103,7 +104,8 @@
     </nav>
     <progress id="progress" value="0" aria-label="Прогресс повтора"></progress>
   </section>
-  <footer><a href="./">К игре</a><small>Версия 0.2.0-rc.1</small></footer>
+  <button id="replace" type="button" hidden>Заменить задачу</button>
+  <footer>Версия 0.2.0-rc.1</footer>
 </main>
 <script>
   "use strict";
@@ -131,7 +133,7 @@
     if (!start) return;
     const phase = base ? Math.max(0, 1 - distance(frames[step]) / base) : 1;
     if (phase === 1) return;
-    ctx.fillStyle = "#0e1520ee";
+    ctx.fillStyle = "#23344688";
     ctx.beginPath();
     ctx.moveTo(0, 0);
     for (let y = 0; y <= 360; y += 2) {
@@ -350,7 +352,9 @@
     return count % 2 === 1;
   }
 
+  let taskRevision = 0;
   function showTask(board, error = "") {
+    taskRevision++;
     pause();
     if (slide) { slide.cancel(); slide = null; }
     total = step = 0;
@@ -360,6 +364,8 @@
     base = board ? distance(board) : 0;
     finishJob("");
     get("input-box").hidden = Boolean(board);
+    get("replace").hidden = !board;
+    if (!error) get("task-input").hidden = true;
     get("board").classList.toggle("preview-moon", !board);
     get("board").setAttribute("aria-label", board ? "Поле 4 на 4" : "Полная Луна");
     get("replay").hidden = true;
@@ -386,16 +392,29 @@
       get("task-input").value = "";
       showTask(board);
       if (!get("search-box").hidden) get("solve").focus({preventScroll:true});
-    } catch (e) { showTask(null, e.message); }
+    } catch (e) {
+      showTask(null, e.message);
+      get("task-input").hidden = false;
+    }
   }
 
+  get("replace").onclick = () => {
+    history.replaceState(null, "", location.pathname + location.search);
+    get("task-input").value = "";
+    showTask(null);
+    get("paste").focus();
+  };
   get("paste").onclick = async () => {
+    const revision = ++taskRevision;
     try {
       if (navigator.clipboard?.readText) {
         const text = await navigator.clipboard.readText();
+        if (revision !== taskRevision) return;
         if (text) { fromClipboard(text); return; }
       }
     } catch {}
+    if (revision !== taskRevision) return;
+    get("task-input").hidden = false;
     get("task-input").focus();
     get("task-status").textContent = "Нажми и удерживай поле, затем выбери «Вставить».";
   };
