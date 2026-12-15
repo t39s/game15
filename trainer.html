@@ -102,13 +102,11 @@ h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-s
 .empty { --tile:transparent }
 .hint { --tile:var(--signal); color:var(--on-signal) }
 .tile svg { width:clamp(11px,4cqw,17px); height:auto; aspect-ratio:1; stroke-width:2 }
-.marker,.goal,.legal { position:absolute; pointer-events:none }
+.marker,.goal { position:absolute; pointer-events:none }
 .marker,.goal { top:6%; right:6%; display:flex; gap:1px; align-items:center }
 .goal { font-size:clamp(10px,3.45cqw,14px); font-weight:700; letter-spacing:0 }
 .tile:has(.marker) .goal { left:6%; right:auto }
 .tile.hint .marker:not(.direction) { top:auto; bottom:6%; left:6%; right:auto }
-.legal { width:clamp(5px,1.65cqw,7px); aspect-ratio:1; background:currentColor; border-radius:50%; right:7%; top:8% }
-.tile:has(.marker,.goal) .legal { top:auto; bottom:8% }
 .tile:focus-visible { z-index:1; outline:3px solid currentColor; outline-offset:-4px }
 .stats { margin-top:calc(3px + .5 * var(--gap)); min-height:38px; font-weight:520; font-size:13px; letter-spacing:-.02em }
 .stats dd { font-weight:660; font-size:18px }
@@ -386,11 +384,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <span><i class="swatch correct"></i>На месте</span>
       <span><i class="swatch hint"></i>Подсказка</span>
     </div>
-    <p class="muted">Точка отмечает доступный ход. Ромб отмечает плитку, которую нужно переместить. Мишень показывает, куда её поставить. Если целей несколько, у мишени указан номер плитки или знак пустой клетки □. Галочка означает, что плитка уже на месте.</p>
+    <p class="muted">Ромб отмечает плитку, которую нужно переместить. Мишень показывает, куда её поставить. Если целей несколько, у мишени указан номер плитки или знак пустой клетки □. Галочка означает, что плитка уже на месте.</p>
     <p class="muted">Минимум — точное число ходов до учебной цели с учётом зафиксированных клеток. «Осталось» показывает минимум из текущей позиции.</p>
   </details>
   <button class="action" id="next">Следующее упражнение</button>
-  <footer class="version">Версия 0.3.0-rc.3</footer>
+  <footer class="version">Версия 0.3.0-rc.4</footer>
 </main>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
@@ -527,10 +525,6 @@ function drawTile(n,p,allowed,finished,cue){
     mark('hint-arrow','direction').style.transform='rotate('+angle+'deg)';
     label.push('подсказка '+direction);
     el('hintText').textContent='Оптимальный ход: плитка '+n+' '+direction;
-  }else if(!t.disabled){
-    const dot=document.createElement('i');
-    dot.className='legal';
-    t.append(dot);
   }
   t.setAttribute('aria-label',label.join(', '));
   t.onclick=()=>move(p);
