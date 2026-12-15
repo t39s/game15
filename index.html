@@ -123,28 +123,40 @@ dialog { background: #20212b; }
 #yes { color: #fff; border-color: #e5b3ac; }
 :is(#moon-credit, #moon-created) { display: block; font-size: .8125rem; color: #d5d6e1; }
 #moon-credit a { color: inherit; }
-#coach-link { color: inherit; font-weight: 600; }
+#game-menu h2{flex:1}
+#game-menu .menu-head{display:flex;align-items:center;gap:12px}
+#game-menu .menu-close{width:44px;min-height:44px;margin:0}
+#game-menu .menu-items{display:grid;gap:8px;margin-top:12px}
+#game-menu .menu-items > *{margin:0;border:1px solid #f5f5ff51;border-radius:14px;min-height:48px;color:inherit;font:600 1rem/1.25 -apple-system,Arial,sans-serif;display:grid;place-items:center;text-align:center;text-decoration:none;padding:8px;background:#282c37}
+#game-menu .menu-items > *:focus-visible{outline:2px solid #f5f5f7;outline-offset:2px}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   button, .tile, .tile:disabled { background: #292b36; }
 }
 </style>
 <main>
-<header><h1 aria-live="polite">Пятнадцать</h1><button id="help" aria-label="Правила игры">?</button></header>
+<header><h1 aria-live="polite">Пятнадцать</h1><button id="help" type="button" aria-label="Меню" aria-haspopup="dialog">☰</button></header>
 <div class="play-area">
 <canvas id="moon" width="850" height="850" aria-hidden="true"></canvas>
 <div id="grid" role="group" aria-label="Игровое поле 4 на 4"></div>
 </div>
 <button id="new">Новая игра</button>
 <p id="notice" role="status"></p>
-<footer class="game-version"><small>Версия 0.1.1</small></footer>
+<footer class="game-version"><small>Версия 0.2.0</small></footer>
 </main>
+<dialog id="game-menu" aria-labelledby="game-menu-title">
+<div class="menu-head"><h2 id="game-menu-title">Меню</h2><button class="menu-close" type="button" aria-label="Закрыть меню">×</button></div>
+<nav class="menu-items" aria-label="Разделы игры">
+<button type="button" id="show-rules" autofocus>Правила игры</button>
+<a href="trainer.html">Тренажер навыков</a>
+<a href="solver.html" id="open-solver">Решатель задач</a>
+</nav>
+</dialog>
 <dialog id="rules" aria-labelledby="how"><h2 id="how">Правила игры</h2>
 <p>Расположите плитки с числами от 1 до 15 по порядку, слева направо и сверху вниз. Оставьте нижнюю правую клетку пустой.</p>
 <p>Нажмите на плитку, соседнюю с пустой клеткой по горизонтали или вертикали. Плитка займёт свободное место.</p>
-<p><a id="coach-link" href="trainer.html">Тренажер навыков</a></p>
 <!-- moon.webp is a cropped and resized adaptation of the credited photo, animated in the game. -->
 <p id="moon-credit">Фото <a href="https://commons.wikimedia.org/wiki/File:Full_Moon_Luc_Viatour.jpg">Luc Viatour</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
-<p id="moon-created">Создано ChatGPT 6.2.<br>12 декабря 2026.</p>
+<p id="moon-created">Создано ChatGPT 6.2.<br>12, 15 декабря 2026.</p>
 <button autofocus>OK</button></dialog>
 <dialog id="ask" aria-labelledby="question" aria-describedby="warning"><h2 id="question">Начать новую игру?</h2>
 <p id="warning">Текущая расстановка будет потеряна.</p>
@@ -180,7 +192,7 @@ function distanceToGoal(tiles) {
   }, 0);
 }
 const $=q=>document.querySelector(q);
-const grid=$('#grid'),restart=$('#new'),help=$('#help'),ask=$('#ask'),rules=$('#rules'),title=$('h1'),notice=$('#notice');
+const grid=$('#grid'),restart=$('#new'),help=$('#help'),ask=$('#ask'),rules=$('#rules'),menu=$('#game-menu'),solverLink=$('#open-solver'),title=$('h1'),notice=$('#notice');
 const updateMoon = createMoon($('#moon'));
 let writable=true,board,animation;
 
@@ -215,7 +227,7 @@ function createMoon(canvas) {
     }
 
     const angle = Math.PI * progress;
-    const terminator = Math.cos(angle);
+    const terminator = 1 - 2 * progress;
     const fade = Math.max(.5, maskSize * .054 * Math.sin(angle));
     for (let row = 0; row < maskSize; row++) {
       const start = center + rowRadius[row] * terminator - fade / 2;
@@ -308,7 +320,7 @@ function start(){
  save();draw();title.textContent='Пятнадцать';
 }
 function move(i){
- if(same(board,goal)||ask.open||rules.open)return;
+ if(same(board,goal)||ask.open||rules.open||menu.open)return;
  animation?.finish();
  const hole=board.indexOf(0),source=grid.children[i];
  if(!near(i,hole)){
@@ -320,7 +332,7 @@ function move(i){
  const tile=grid.children[hole],to=tile.getBoundingClientRect(),won=same(board,goal);
  if(!won)tile.focus({preventScroll:true});
  function end(){
-  if(won){title.textContent='Готово!';if(!rules.open)restart.focus({preventScroll:true})}
+  if(won){title.textContent='Готово!';if(!rules.open&&!menu.open)restart.focus({preventScroll:true})}
  }
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!tile.animate){end();return}
  const run=tile.animate([{transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px)'},{transform:'none'}],{duration:150,easing:'ease-out'});
@@ -339,7 +351,7 @@ let syncBack=()=>{};
 function openWindow(dialog,trigger){
  animation?.finish();trigger.focus({preventScroll:true});dialog.showModal();syncBack();
 }
-for(const dlg of [rules,ask]){
+for(const dlg of [menu,rules,ask]){
  dlg.addEventListener('close',()=>syncBack());
  dlg.querySelector('button').onclick=()=>dlg.close();
  dlg.onclick=e=>{
@@ -353,7 +365,12 @@ for(const dlg of [rules,ask]){
   if(document.activeElement===(e.shiftKey?first:last)){e.preventDefault();(e.shiftKey?last:first).focus()}
  };
 }
-help.onclick=()=>openWindow(rules,help);
+help.onclick=()=>{
+ solverLink.href='solver.html#task='+board.join(',');
+ openWindow(menu,help);
+};
+$('#show-rules').onclick=()=>{menu.close();openWindow(rules,help);};
+for(const link of menu.querySelectorAll('a')) link.addEventListener('click',()=>menu.close());
 restart.onclick=()=>same(board,goal)?start():openWindow(ask,restart);
 $('#yes').onclick=()=>{ask.close();start()};
 board=load();
@@ -380,8 +397,8 @@ function connectTelegram(){
  app.expand();
  if(app.isVersionAtLeast('6.1')){
   const back=app.BackButton;
-  back.onClick(()=>{if(ask.open)ask.close();else if(rules.open)rules.close()});
-  syncBack=()=>{if(ask.open||rules.open)back.show();else back.hide()};
+  back.onClick(()=>{if(ask.open)ask.close();else if(rules.open)rules.close();else if(menu.open)menu.close()});
+  syncBack=()=>{if(ask.open||rules.open||menu.open)back.show();else back.hide()};
   syncBack();
   app.setBackgroundColor('#0c0d13');
  }

@@ -1,4 +1,4 @@
-"""Smoke test of the Pages files on a fresh narrow mobile viewport."""
+"""Mobile UI smoke for the exact build sent to Preview."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,36 +8,206 @@ import sys
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+one = "1,2,3,4,5,6,7,8,9,10,11,12,13,14,0,15"
+unsolvable = "2,1,3,4,5,6,7,8,9,10,11,12,13,14,0,15"
+hard = "0,12,14,13,15,11,9,10,3,7,6,2,4,8,5,1"
+
+def board(page, selector):
+    return [int(value or "0") for value in page.locator(selector).all_text_contents()]
+
 with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=root)) as server:
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
-            page = browser.new_page(viewport={"width": 375, "height": 667}, is_mobile=True, has_touch=True, reduced_motion="reduce")
+            ctx = browser.new_context(viewport={"width":375,"height":667}, is_mobile=True, has_touch=True, reduced_motion="reduce")
+            page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            expect(page.locator("main footer")).to_have_text(re.compile(r"^Версия \d+\.\d+\.\d+$"))
+            release = "Версия 0.2.0"
+            expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
             assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
             assert page.request.get(url + "/moon.webp").ok
             cells = page.locator("#grid > *")
             expect(cells).to_have_count(16)
-            before = cells.all_text_contents()
+            before = board(page, "#grid > *")
             page.get_by_role("button", name=re.compile(r"можно передвинуть")).first.tap()
-            after = cells.all_text_contents()
-            assert before != after, "Legal tap did not change the board"
+            current = board(page, "#grid > *")
+            assert before != current
             page.reload()
             expect(cells).to_have_count(16)
-            assert cells.all_text_contents() == after, "Reload did not preserve the game"
-            page.get_by_role("button", name="Правила игры").tap()
+            assert board(page, "#grid > *") == current
+
+            def menu():
+                page.get_by_role("button", name="Меню", exact=True).tap()
+                return page.get_by_role("dialog", name="Меню")
+
+            m = menu()
+            assert m.locator("nav").locator("button, a").all_text_contents() == [
+                "Правила игры", "Тренажер навыков", "Решатель задач"]
+            m.get_by_role("button", name="Правила игры").tap()
+            rules = page.get_by_role("dialog", name="Правила игры")
+            expect(rules).to_be_visible()
+            expect(rules.get_by_text("12, 15 декабря 2026.", exact=False)).to_be_visible()
+            expect(rules.get_by_role("link", name="Тренажер навыков")).to_have_count(0)
+            rules.get_by_role("button", name="OK").tap()
             with page.expect_navigation():
-                page.get_by_role("link", name="Тренажер навыков").tap()
+                menu().get_by_role("link", name="Тренажер навыков").tap()
             assert page.url.endswith("/trainer.html")
+            expect(page.locator("main footer")).to_have_text(release)
+            page.go_back()
+            with page.expect_navigation():
+                menu().get_by_role("link", name="Решатель задач").tap()
+            assert page.url.endswith("/solver.html#task=" + ",".join(map(str,current)))
+            expect(page.get_by_role("button", name="Найти решение")).to_be_visible()
+            expect(page.get_by_role("button", name="Отменить")).to_have_count(0)
+            assert board(page, "#board .cell") == current
+            with page.expect_navigation():
+                page.get_by_role("link", name="К игре").tap()
+            assert board(page, "#grid > *") == current
+
+            page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+            assert page.goto(url + "/solver.html").ok
+            expect(page.get_by_role("group", name="Полная Луна")).to_be_visible()
+            assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgb(199, 208, 217)"
+            expect(page.get_by_role("button", name="Заменить задачу")).to_be_hidden()
+            expect(page.locator("#task-input")).to_be_hidden()
+            page.get_by_role("button", name="Вставить задачу").tap()
+            expect(page.locator("#task-input")).to_be_visible()
+            expect(page.get_by_text("Нажми и удерживай поле", exact=False)).to_be_visible()
+            expect(page.get_by_role("button", name="Найти решение")).to_be_hidden()
+            assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
+            # Exercise the standard browser paste event, without granting clipboard access.
+            page.locator("#task-input").evaluate("""(el) => {
+              const data = new DataTransfer();
+              data.setData('text/plain', '1 2 3 4\\n5 6 7 8\\n9 10 11 12\\n13 14 0 15');
+              el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));
+            }""")
+            expect(page.get_by_role("group", name="Поле 4 на 4")).to_be_visible()
+            assert board(page, "#board .cell") == list(map(int,one.split(",")))
+            assert page.url.endswith("#task=" + one)
+            page.get_by_role("button", name="Найти решение").tap()
+            expect(page.get_by_text("Ход 0 из 1")).to_be_visible(timeout=10000)
+            assert page.locator("#count").bounding_box()["y"] < page.locator("#play").bounding_box()["y"]
+            assert page.locator("#replace").bounding_box()["y"] > page.locator("#play").bounding_box()["y"]
+            assert page.locator("#replace").bounding_box()["y"] + page.locator("#replace").bounding_box()["height"] <= 667
+            assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
+            expect(page.locator("#board .lit")).to_have_text("15")
+            expect(page.locator("footer")).to_have_text(release)
+            normal = page.locator("#board .cell").first
+            highlighted = page.locator("#board .lit")
+            hole = page.locator("#board .empty")
+            def solver_shadow_pixel():
+                return page.locator("#moon").evaluate("(el) => Array.from(el.getContext('2d').getImageData(180, 180, 1, 1).data)")
+            shade = solver_shadow_pixel()
+            assert shade == [71, 89, 107, 255]  # exact board background
+            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.6)"
+            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.7)"
+            assert hole.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
+            assert hole.evaluate("(el) => getComputedStyle(el).boxShadow") == "none"
+            assert all(el.evaluate("(e) => getComputedStyle(e).opacity") == "1" for el in [normal, highlighted])
+            page.get_by_role("button", name="Следующий ход").tap()
+            expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible()
+            page.wait_for_function("""() => document.querySelector('#moon').getContext('2d').getImageData(180,180,1,1).data[3] === 255""")
+            lit_center = solver_shadow_pixel()
+            assert lit_center != shade
+            original_center = page.evaluate("""async () => {
+                const photo = new Image();
+                photo.src = 'moon.webp';
+                await photo.decode();
+                const normal = document.createElement('canvas');
+                normal.width = normal.height = 360;
+                const ink = normal.getContext('2d');
+                ink.drawImage(photo,0,0,360,360);
+                return [...ink.getImageData(180,180,1,1).data];
+            }""")
+            assert sum(lit_center[:3]) > sum(original_center[:3]) * 1.15
+            assert board(page, "#board .cell") == [*range(1,16),0]
+            page.get_by_role("button", name="Предыдущий ход").tap()
+            assert solver_shadow_pixel() == shade
+            assert board(page, "#board .cell") == list(map(int,one.split(",")))
+            page.get_by_role("button", name="Воспроизвести").tap()
+            expect(page.locator("#board .lit")).to_have_text("15", timeout=2500)
+            expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible(timeout=3500)
+            expect(page.locator("#board .empty")).to_be_visible()
+
+            page.get_by_role("button", name="Повторить сначала").tap()
+            page.get_by_role("button", name="Заменить задачу").tap()
+            expect(page.get_by_role("group", name="Полная Луна")).to_be_visible()
+            expect(page.locator("#paste")).to_be_focused()
+            expect(page.locator("#replay")).to_be_hidden()
+            assert page.url.endswith("/solver.html")
+            page.reload()
+            expect(page.locator("#empty-title")).to_be_visible()
+            page.wait_for_function("""() => document.querySelector('#moon').getContext('2d').getImageData(180,180,1,1).data[3] === 255""")
+            assert solver_shadow_pixel() == lit_center
+
+            page.goto(url + "/solver.html#task=1,2,3,4,5,6,7,8,9,10,0,12,13,14,11,15")
+            page.get_by_role("button", name="Найти решение").tap()
+            expect(page.get_by_text("Ход 0 из 2", exact=True)).to_be_visible(timeout=10000)
+            page.get_by_role("button", name="Следующий ход").tap()
+            expect(page.get_by_text("Ход 1 из 2", exact=True)).to_be_visible()
+            split = page.locator("#moon").evaluate("""el => {
+                const paint = el.getContext('2d');
+                return [90,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
+            }""")
+            assert split[0] == shade and split[1] != shade and split[1][3] == 255, split
+
+            page.goto(url + "/solver.html#task=" + one.replace("14,0","13,0"))
+            expect(page.get_by_text("Числа не должны повторяться.", exact=False)).to_be_visible()
+            expect(page.get_by_role("button", name="Найти решение")).to_be_hidden()
+            page.goto(url + "/solver.html#task=" + unsolvable)
+            expect(page.get_by_text("Эту задачу нельзя собрать.")).to_be_visible()
+            expect(page.get_by_role("group", name="Поле 4 на 4")).to_be_visible()
+            expect(page.get_by_role("button", name="Найти решение")).to_be_hidden()
+            page.goto(url + "/solver.html#task=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0")
+            expect(page.get_by_text("Задача уже решена.")).to_be_visible()
+            page.goto(url + "/solver.html#task=" + hard)
+            page.get_by_role("button", name="Найти решение").tap()
+            page.get_by_role("button", name="Отменить").tap()
+            expect(page.get_by_text("Поиск отменён.")).to_be_visible()
+            page.get_by_role("button", name="Найти решение").tap()
+            page.get_by_role("button", name="Заменить задачу").tap()
+            expect(page.locator("#search-box")).to_be_hidden()
+            expect(page.locator("#empty-title")).to_be_visible()
+            page.goto(url + "/solver.html#task=" + hard)
+            page.get_by_role("button", name="Найти решение").tap()
+            expect(page.get_by_text(re.compile(r"Ход 0 из \d+"))).to_be_visible(timeout=45000)
+            count = int(page.locator("#count").inner_text().rsplit(" ",1)[-1])
+            assert 80 <= count <= 115
+            page.get_by_role("button", name="В конец").tap()
+            assert board(page, "#board .cell") == [*range(1,16),0]
+            print(f"Hard board: verified solution in {count} moves")
+            # A seeded one-move board with start distance 4 is at 75% progress.
+            # At the equator x=170 is in shadow for the linear boundary, but
+            # would be illuminated by the previous cosine boundary.
+            moon_ctx = browser.new_context(viewport={"width":375,"height":667}, is_mobile=True, has_touch=True, reduced_motion="reduce")
+            moon_page = moon_ctx.new_page()
+            moon_page.add_init_script("""localStorage.setItem('game15.lunar.v1', JSON.stringify({
+                version: 1, board: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,0,15], openingDistance:4
+            }));""")
+            assert moon_page.goto(url + "/").ok
+            expect(moon_page.locator("main footer")).to_have_text(release)
+            moon_page.wait_for_function("""() => document.querySelector('#moon').getContext('2d').getImageData(238,425,1,1).data[3] === 255""")
+            shadows = moon_page.evaluate("""async () => {
+                const shown = document.querySelector('#moon');
+                const photo = new Image();
+                photo.src = 'moon.webp';
+                await photo.decode();
+                const target = document.createElement('canvas');
+                target.width = target.height = shown.width;
+                target.getContext('2d').drawImage(photo,0,0,shown.width,shown.height);
+                const brightness = (canvas,x) => [...canvas.getContext('2d').getImageData(x,425,1,1).data].slice(0,3).reduce((a,b)=>a+b,0);
+                return [170,238].map(x => brightness(shown,x) / Math.max(1,brightness(target,x)));
+            }""")
+            assert shadows[0] < 0.55 and shadows[1] > 0.9, shadows
+            moon_ctx.close()
             assert not errors, errors
             browser.close()
     finally:
         server.shutdown()
-print("Mobile smoke passed: version, layout, legal move, reload, trainer")
+print("Mobile smoke passed: menu, rules, trainer, transfer, persistence, paste, validation, cancel and replay")
