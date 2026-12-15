@@ -130,12 +130,20 @@ main:has(.success) .controls #next { grid-column:span 2; margin:0; order:0 }
 main:not(:has(.success)) #next { order:1 }
 .version { order:2; text-align:center; color:var(--sub); margin-top:15px; font-size:11.5px }
 details { border-top:1px solid var(--line); font-size:14px; line-height:1.43 }
-#results { margin-top:calc(5px + .45 * var(--gap)) }
+#results { margin-top:calc(5px + .45 * var(--gap)); padding-top:10px; border-top:1px solid var(--line) }
+#results h2 { margin:0; font-size:15px; font-weight:710 }
+.progress-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin:7px 0 5px }
+.progress-counts div { min-width:0 }
+.progress-counts dt { font-size:11.5px; line-height:1.2; color:var(--sub); overflow-wrap:anywhere }
+.progress-counts dd { margin:2px 0 0; font-size:14px; font-weight:710; white-space:nowrap; font-variant-numeric:tabular-nums }
+#progressDetails { border-top:0 }
+#progressDetails p { margin-bottom:6px }
+.progress-detail-list { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; margin:0 0 10px; font-size:13px }
+.progress-detail-list dd { margin:0; text-align:right; font-variant-numeric:tabular-nums }
 summary { min-height:46px; font-size:14px; letter-spacing:-.025em; font-weight:535; list-style:none; justify-content:space-between }
 summary::-webkit-details-marker { display:none }
 summary:after { transform:rotate(-45deg); margin-bottom:0 }
 details[open] summary:after { transform:rotate(45deg) }
-#progress { margin-left:auto; font-size:14px; font-weight:710; white-space:nowrap }
 details p { margin:0 0 12px }
 .muted { color:var(--sub) }
 .legend { display:flex; flex-wrap:wrap; gap:8px 15px; margin-bottom:12px; font-size:13px }
@@ -164,7 +172,7 @@ details p { margin:0 0 12px }
   .tile { font-weight:535; font-size:11cqw }
   .empty { color:white }
   .objective { order:1; border-left:5px solid #e33b20; padding-left:12px; margin-block:calc(5px + .22 * var(--gap)) }
-  .stats,.controls,#status,#storageNotice,details,#next { order:2 }
+  .stats,.controls,#status,#storageNotice,#results,details,#next { order:2 }
   main:not(:has(.success)) #next { order:3 }
   .version { order:4 }
   #undo,#reset { border-radius:50%; min-height:44px; height:44px; align-self:center }
@@ -366,11 +374,31 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </div>
   <p id="hintText" class="sr-only" role="status"></p>
   <p id="storageNotice" role="status"></p>
-  <details id="results">
-    <summary>Прогресс <strong id="progress"></strong></summary>
-    <p id="record" hidden></p>
-    <button class="action" id="clearProgress">Сбросить прогресс</button>
-  </details>
+  <section id="results" aria-labelledby="progressTitle">
+    <h2 id="progressTitle">Прогресс</h2>
+    <dl class="progress-counts">
+      <div><dt>Пройдено</dt><dd id="progress"></dd></div>
+      <div><dt>Самостоятельно</dt><dd id="independentCount"></dd></div>
+      <div><dt>Оптимально</dt><dd id="optimalCount"></dd></div>
+    </dl>
+    <details id="progressDetails">
+      <summary>Это упражнение</summary>
+      <p><strong id="record"></strong></p>
+      <dl class="progress-detail-list">
+        <dt>Лучший результат</dt><dd id="bestMoves"></dd>
+        <dt>Лучший без помощи</dt><dd id="bestIndependent"></dd>
+        <dt>Минимум для упражнения</dt><dd id="exerciseMinimum"></dd>
+        <dt>Попыток начато</dt><dd id="attempts"></dd>
+      </dl>
+      <p class="muted">Эта попытка</p>
+      <dl class="progress-detail-list">
+        <dt>Лишних ходов</dt><dd id="extraMoves"></dd>
+        <dt>Подсказок</dt><dd id="hintCount"></dd>
+        <dt>Показано ходов</dt><dd id="demoCount"></dd>
+      </dl>
+      <button class="action" id="clearProgress">Сбросить прогресс</button>
+    </details>
+  </section>
   <details id="explain">
     <summary>Как читать поле и что отрабатываем</summary>
     <p id="tip"></p>
@@ -387,7 +415,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <p class="muted">Минимум — точное число ходов до учебной цели с учётом зафиксированных клеток. «Осталось» показывает минимум из текущей позиции.</p>
   </details>
   <button class="action" id="next">Следующее упражнение</button>
-  <footer class="version">Версия 0.3.0-rc.7</footer>
+  <footer class="version">Версия 0.3.0-rc.8</footer>
 </main>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
@@ -552,11 +580,19 @@ function render(){
   // Keep the next exercise within reach when the hint and demo are no longer needed.
   if(finished)el('step').after(el('next'));
   else if(el('next').parentElement.classList.contains('controls'))el('explain').after(el('next'));
-  const passed=ids.flat().filter(id=>rank(id)>0).length;
-  el('progress').textContent=`${passed} / ${total}`;
-  const currentRank=rank(currentId());
-  el('record').textContent=currentRank?`Это упражнение: ${labels[currentRank].toLowerCase()}`:'';
-  el('record').hidden=!currentRank;
+  const all=ids.flat();
+  el('progress').textContent=`${all.filter(id=>rank(id)>0).length} / ${total}`;
+  el('independentCount').textContent=`${all.filter(id=>rank(id)>=2).length} / ${total}`;
+  el('optimalCount').textContent=`${all.filter(id=>rank(id)===3).length} / ${total}`;
+  const rcd=rec(currentId());
+  el('record').textContent=labels[rcd.rank];
+  el('bestMoves').textContent=rcd.best??'—';
+  el('bestIndependent').textContent=rcd.bestIndependent??'—';
+  el('exerciseMinimum').textContent=minimum;
+  el('attempts').textContent=rcd.attempts;
+  el('extraMoves').textContent=moves+r-minimum;
+  el('hintCount').textContent=hints;
+  el('demoCount').textContent=demo;
   refreshOptions();
   saveProgress();
 }
