@@ -105,7 +105,7 @@
     <progress id="progress" value="0" aria-label="Прогресс повтора"></progress>
   </section>
   <button id="replace" type="button" hidden>Заменить задачу</button>
-  <footer>Версия 0.2.2-rc.1</footer>
+  <footer>Версия 0.2.2-rc.2</footer>
 </main>
 <script>
   "use strict";
@@ -275,7 +275,7 @@
       manual = undefined;
       go(to, true);
     };
-    manual = { tile, timer: setTimeout(advance, 300) };
+    manual = { tile, timer: setTimeout(advance, 500) };
     draw();
   }
 
