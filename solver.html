@@ -105,7 +105,7 @@
     <progress id="progress" value="0" aria-label="Прогресс повтора"></progress>
   </section>
   <button id="replace" type="button" hidden>Заменить задачу</button>
-  <footer>Версия 0.2.0</footer>
+  <footer>Версия 0.2.1-rc.1</footer>
 </main>
 <script>
   "use strict";
@@ -160,14 +160,16 @@
     ctx.clearRect(0, 0, 360, 360);
     const phase = start && base ? Math.max(0, 1 - distance(frames[step]) / base) : 1;
     const boardColor = getComputedStyle(get("board")).getPropertyValue("--board").trim();
-    if (phase === 0) {
-      ctx.fillStyle = boardColor;
-      ctx.fillRect(0, 0, 360, 360);
-      return;
-    }
     if (brightMoon) ctx.drawImage(brightMoon, 0, 0);
     if (phase === 1) return;
+    ctx.save();
     ctx.fillStyle = boardColor;
+    ctx.globalAlpha = 0.9;
+    if (phase === 0) {
+      ctx.fillRect(0, 0, 360, 360);
+      ctx.restore();
+      return;
+    }
     ctx.beginPath();
     ctx.moveTo(0, 0);
     for (let y = 0; y <= 360; y += 2) {
@@ -176,6 +178,7 @@
     }
     ctx.lineTo(0, 360);
     ctx.fill();
+    ctx.restore();
   }
 
   function draw() {
