@@ -8,7 +8,7 @@
 <style>
   :root {
     color-scheme: light; --bg:#c7d0d9; --surface:#e2e8ee; --ink:#172a3b;
-    --muted:#526478; --blue:#245b86; --line:#b9c5d0; --tile:rgb(220 228 235 / 60%);
+    --muted:#526478; --blue:#245b86; --line:#b9c5d0; --tile:rgb(220 228 235 / 60%); --board:#47596b;
   }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
@@ -28,12 +28,12 @@
   #board {
     position:relative; isolation:isolate; display:grid;
     grid-template:repeat(4,minmax(0,1fr))/repeat(4,minmax(0,1fr)); gap:7px;
-    aspect-ratio:1; padding:8px; border-radius:14px; background:#47596b;
+    aspect-ratio:1; padding:8px; border-radius:14px; background:var(--board);
   }
   #board.preview-moon { width:min(100%,286px); margin:0 auto; background:none; }
   #moon {
     position:absolute; z-index:-1; inset:6.5%; width:87%; height:87%;
-    border-radius:50%; pointer-events:none; opacity:.58;
+    border-radius:50%; pointer-events:none;
     background:url("moon.webp") center / cover no-repeat, radial-gradient(circle at 34% 30%, #aeb8c7, #707e93 58%, #38455b);
   }
   .preview-moon #moon { inset:3%; width:94%; height:94%; opacity:1; }
@@ -105,7 +105,7 @@
     <progress id="progress" value="0" aria-label="Прогресс повтора"></progress>
   </section>
   <button id="replace" type="button" hidden>Заменить задачу</button>
-  <footer>Версия 0.2.0-rc.4</footer>
+  <footer>Версия 0.2.0-rc.6</footer>
 </main>
 <script>
   "use strict";
@@ -127,14 +127,47 @@
   }
 
   const ctx = get("moon").getContext("2d");
+  let brightMoon;
+  if (ctx) {
+    const photo = new Image();
+    photo.onload = () => {
+      const cache = document.createElement("canvas");
+      cache.width = cache.height = 360;
+      const paint = cache.getContext("2d");
+      if (!paint) return;
+      paint.drawImage(photo, 0, 0, 360, 360);
+      try {
+        // Lift midtones with a curve rather than clipping the bright craters.
+        const pixels = paint.getImageData(0, 0, 360, 360);
+        const lut = Uint8ClampedArray.from({ length: 256 }, (_, i) => 255 * (i / 255) ** 0.48);
+        for (let i = 0; i < pixels.data.length; i += 4) {
+          pixels.data[i] = lut[pixels.data[i]];
+          pixels.data[i + 1] = lut[pixels.data[i + 1]];
+          pixels.data[i + 2] = lut[pixels.data[i + 2]];
+        }
+        paint.putImageData(pixels, 0, 0);
+      } catch {
+        // If pixel access is unavailable, the original photograph still works.
+      }
+      brightMoon = cache;
+      drawMoon();
+    };
+    photo.src = "moon.webp";
+  }
+
   function drawMoon() {
     if (!ctx) return;
     ctx.clearRect(0, 0, 360, 360);
-    if (!start) return;
-    const phase = base ? Math.max(0, 1 - distance(frames[step]) / base) : 1;
+    const phase = start && base ? Math.max(0, 1 - distance(frames[step]) / base) : 1;
+    const boardColor = getComputedStyle(get("board")).getPropertyValue("--board").trim();
+    if (phase === 0) {
+      ctx.fillStyle = boardColor;
+      ctx.fillRect(0, 0, 360, 360);
+      return;
+    }
+    if (brightMoon) ctx.drawImage(brightMoon, 0, 0);
     if (phase === 1) return;
-    // Black at half opacity halves the underlying photo's brightness only inside the shadow.
-    ctx.fillStyle = "rgb(0 0 0 / 50%)";
+    ctx.fillStyle = boardColor;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     for (let y = 0; y <= 360; y += 2) {
