@@ -32,7 +32,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert page.locator("main footer").bounding_box()["y"] < 667
             def check_layout():
                 boxes = [page.locator(sel).bounding_box() for sel in
-                         ("#grid", "#new", ".game-version small", "#help")]
+                         ("#grid", "#new", "main .game-version small", "#help")]
                 field, restart, version, help_button = boxes
                 width, height = (page.viewport_size[k] for k in ("width", "height"))
                 assert all(0 <= b['x'] <= width - b['width'] + 1 and
