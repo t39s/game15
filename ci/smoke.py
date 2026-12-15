@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.2.1-rc.1"
+            release = "Версия 0.2.1-rc.2"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -126,8 +126,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 assert actual[3] == lit[3] == 255
                 assert all(abs(actual[i] - (gray[i] * 0.9 + lit[i] * 0.1)) <= 2 for i in range(3)), (actual, lit)
                 assert actual[:3] != gray and actual[:3] != lit[:3]
-            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.6)"
-            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.7)"
+            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.75)"
+            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.75)"
             assert hole.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
             assert hole.evaluate("(el) => getComputedStyle(el).boxShadow") == "none"
             assert all(el.evaluate("(e) => getComputedStyle(e).opacity") == "1" for el in [normal, highlighted])
@@ -174,16 +174,22 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             expect(page.get_by_text("Ход 1 из 2", exact=True)).to_be_visible()
             split = page.locator("#moon").evaluate("""el => {
                 const paint = el.getContext('2d');
-                return [90,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
+                return [90,176,180,184,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
             }""")
             page.get_by_role("button", name="Следующий ход").tap()
             expect(page.get_by_text("Решено · 2 хода", exact=True)).to_be_visible()
             full = page.locator("#moon").evaluate("""el => {
                 const paint = el.getContext('2d');
-                return [90,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
+                return [90,176,180,184,270].map(x => Array.from(paint.getImageData(x,180,1,1).data));
             }""")
             check_shadow(split[0], full[0])
-            assert split[1] == full[1], (split, full)
+            assert split[-1] == full[-1], (split, full)
+            def shadow_weight(observed, bright):
+                gray = [71, 89, 107]
+                i = max(range(3), key=lambda k: abs(bright[k] - gray[k]))
+                return (bright[i] - observed[i]) / (bright[i] - gray[i])
+            weights = [shadow_weight(s, f) for s, f in zip(split[1:-1], full[1:-1])]
+            assert 0.58 < weights[0] < 0.8 and .35 < weights[1] < .51 and .08 < weights[2] < .28, weights
 
             page.goto(url + "/solver.html#task=" + one.replace("14,0","13,0"))
             expect(page.get_by_text("Числа не должны повторяться.", exact=False)).to_be_visible()

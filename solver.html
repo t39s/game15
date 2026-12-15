@@ -8,7 +8,7 @@
 <style>
   :root {
     color-scheme: light; --bg:#c7d0d9; --surface:#e2e8ee; --ink:#172a3b;
-    --muted:#526478; --blue:#245b86; --line:#b9c5d0; --tile:rgb(220 228 235 / 60%); --board:#47596b;
+    --muted:#526478; --blue:#245b86; --line:#b9c5d0; --tile:rgb(220 228 235 / 75%); --board:#47596b;
   }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
@@ -39,7 +39,7 @@
   .preview-moon #moon { inset:3%; width:94%; height:94%; opacity:1; }
   .cell { display:grid; place-items:center; border-radius:8px; background:var(--tile); font-size:clamp(1.2rem,7vw,1.85rem); font-weight:750; font-variant-numeric:tabular-nums; }
   .empty { background:transparent; box-shadow:none; }
-  .lit { background:rgb(236 211 156 / 70%); box-shadow:inset 0 0 0 2px rgb(168 115 17 / 70%); }
+  .lit { background:rgb(236 211 156 / 75%); box-shadow:inset 0 0 0 2px rgb(168 115 17 / 75%); }
   #input-box { display:grid; gap:12px; margin-top:12px; }
   #empty-title { margin:0; text-align:center; font-weight:700; }
   #task-input { width:100%; min-height:48px; padding:10px 12px; resize:vertical; font:inherit; color:inherit; background:#f0f3f6; border:1px solid #8499aa; border-radius:10px; }
@@ -105,7 +105,7 @@
     <progress id="progress" value="0" aria-label="Прогресс повтора"></progress>
   </section>
   <button id="replace" type="button" hidden>Заменить задачу</button>
-  <footer>Версия 0.2.1-rc.1</footer>
+  <footer>Версия 0.2.1-rc.2</footer>
 </main>
 <script>
   "use strict";
@@ -127,7 +127,14 @@
   }
 
   const ctx = get("moon").getContext("2d");
-  let brightMoon;
+  // Match the Game's mask resolution, soft edge and sampling rule.
+  const maskSize = Math.ceil(850 / 4), maskCenter = maskSize / 2;
+  const shadowMask = document.createElement("canvas");
+  shadowMask.width = shadowMask.height = maskSize;
+  const maskInk = shadowMask.getContext("2d", { willReadFrequently: true });
+  const rowRadius = Array.from({length: maskSize}, (_, row) =>
+    Math.sqrt(maskCenter ** 2 - (row + .5 - maskCenter) ** 2));
+  let maskPixels, maskPhase, maskColor, brightMoon;
   if (ctx) {
     const photo = new Image();
     photo.onload = () => {
@@ -162,23 +169,35 @@
     const boardColor = getComputedStyle(get("board")).getPropertyValue("--board").trim();
     if (brightMoon) ctx.drawImage(brightMoon, 0, 0);
     if (phase === 1) return;
-    ctx.save();
-    ctx.fillStyle = boardColor;
-    ctx.globalAlpha = 0.9;
-    if (phase === 0) {
+    if (phase === 0 || !maskInk) {
+      ctx.save();
+      ctx.fillStyle = boardColor;
+      ctx.globalAlpha = .9;
       ctx.fillRect(0, 0, 360, 360);
       ctx.restore();
       return;
     }
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    for (let y = 0; y <= 360; y += 2) {
-      const r = Math.sqrt(Math.max(0, 180 ** 2 - (y - 180) ** 2));
-      ctx.lineTo(180 + r * (1 - 2 * phase), y);
+    if (maskColor !== boardColor) {
+      maskInk.fillStyle = boardColor;
+      maskInk.fillRect(0, 0, maskSize, maskSize);
+      maskPixels = maskInk.getImageData(0, 0, maskSize, maskSize);
+      maskColor = boardColor;
+      maskPhase = undefined;
     }
-    ctx.lineTo(0, 360);
-    ctx.fill();
-    ctx.restore();
+    if (phase !== maskPhase) {
+      const fade = Math.max(.5, maskSize * .054 * Math.sin(Math.PI * phase));
+      const terminator = 1 - 2 * phase;
+      for (let row = 0; row < maskSize; row++) {
+        const edge = maskCenter + rowRadius[row] * terminator - fade / 2;
+        for (let column = 0; column < maskSize; column++) {
+          const t = Math.max(0, Math.min(1, (column + .5 - edge) / fade));
+          maskPixels.data[(row * maskSize + column) * 4 + 3] = 255 * .9 * (1 - t * t * (3 - 2 * t));
+        }
+      }
+      maskInk.putImageData(maskPixels, 0, 0);
+      maskPhase = phase;
+    }
+    ctx.drawImage(shadowMask, 0, 0, 360, 360);
   }
 
   function draw() {
