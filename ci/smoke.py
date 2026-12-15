@@ -95,19 +95,25 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert page.locator("#replace").bounding_box()["y"] + page.locator("#replace").bounding_box()["height"] <= 667
             assert page.locator("body").evaluate("(body) => body.scrollWidth <= document.documentElement.clientWidth")
             expect(page.locator("#board .lit")).to_have_text("15")
-            expect(page.locator("footer")).to_have_text("Версия 0.2.0-rc.3")
+            expect(page.locator("footer")).to_have_text("Версия 0.2.0-rc.4")
             normal = page.locator("#board .cell").first
             highlighted = page.locator("#board .lit")
             hole = page.locator("#board .empty")
-            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.5)"
-            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.5)"
+            def solver_shadow_pixel():
+                return page.locator("#moon").evaluate("(el) => Array.from(el.getContext('2d').getImageData(180, 180, 1, 1).data)")
+            shade = solver_shadow_pixel()
+            assert shade[:3] == [0, 0, 0] and 127 <= shade[3] <= 128
+            assert normal.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(220, 228, 235, 0.6)"
+            assert highlighted.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(236, 211, 156, 0.7)"
             assert hole.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
             assert hole.evaluate("(el) => getComputedStyle(el).boxShadow") == "none"
             assert all(el.evaluate("(e) => getComputedStyle(e).opacity") == "1" for el in [normal, highlighted])
             page.get_by_role("button", name="Следующий ход").tap()
             expect(page.get_by_text("Решено · 1 ход", exact=True)).to_be_visible()
+            assert solver_shadow_pixel() == [0, 0, 0, 0]
             assert board(page, "#board .cell") == [*range(1,16),0]
             page.get_by_role("button", name="Предыдущий ход").tap()
+            assert solver_shadow_pixel() == shade
             assert board(page, "#board .cell") == list(map(int,one.split(",")))
             page.get_by_role("button", name="Воспроизвести").tap()
             expect(page.locator("#board .lit")).to_have_text("15", timeout=2500)
@@ -122,6 +128,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             assert page.url.endswith("/solver.html")
             page.reload()
             expect(page.locator("#empty-title")).to_be_visible()
+            assert solver_shadow_pixel() == [0, 0, 0, 0]
 
             page.goto(url + "/solver.html#task=" + one.replace("14,0","13,0"))
             expect(page.get_by_text("Числа не должны повторяться.", exact=False)).to_be_visible()
