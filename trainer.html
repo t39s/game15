@@ -72,7 +72,9 @@ svg { width:20px; height:20px; stroke:currentColor; stroke-width:1.75; stroke-li
 .top p:after { content:""; width:15px; height:15px; background:var(--signal) }
 .top svg { width:19px; height:19px; stroke-width:1.5 }
 h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-spacing:-.04em; padding:5px 0 0 }
+.selectors { min-width:0; overflow:clip; overflow-clip-margin:4px }
 .picker {
+  min-width:0; overflow-wrap:anywhere;
   position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px;
   min-height:44px; font-size:clamp(13px,3.8vw,16px); font-weight:535; line-height:1.14; letter-spacing:-.02em;
 }
@@ -80,7 +82,7 @@ h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-s
   content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0;
   transform:rotate(45deg); margin:0 5px 3px 4px; flex:none;
 }
-.picker select { position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px }
+.picker select { min-width:0; max-width:100%; position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px }
 .exercise { font-weight:660; color:var(--heading); font-size:clamp(18px,5.55vw,24px); letter-spacing:-.04em }
 #skill-name { padding-top:5px }
 #exercise-name { padding-bottom:5px }
@@ -120,10 +122,15 @@ h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-s
 #step,main:has(.success) #next { background:var(--action); color:white }
 .action:disabled:not(.showing) { opacity:.42 }
 #hint.showing { opacity:1 }
-.objective:has(.success) #goal { display:none }
-#status.success { font-size:15px; font-weight:650; color:var(--heading) }
-.controls:has(#next) :is(#hint,#step) { display:none }
-main:has(.success) .controls #next { grid-column:span 2; margin:0; order:0 }
+/* Keep the completed result under the demo tap, with Next in the hint slot. */
+#next .short-label,.controls #next .full-label,.controls:has(.success) :is(#hint,#step) { display:none }
+.controls #next .short-label { display:inline }
+.controls #next { grid-area:1 / 1; margin:0; order:0 }
+.controls #status.success {
+  grid-area:1 / 2; order:0; min-height:48px; display:grid; place-items:center;
+  text-align:center; text-wrap:balance; font-size:clamp(12.5px,3.55vw,15px);
+  line-height:1.2; font-weight:650; color:var(--heading); letter-spacing:-.02em;
+}
 #storageNotice:not(:empty) { text-align:center; font-size:15px; font-weight:620; margin:12px 0 0 }
 #storageNotice { color:#842c19 }
 #next { margin-top:10px }
@@ -352,7 +359,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <select id="exercise" aria-label="Упражнение"></select>
     </label>
   </div>
-  <section class="objective" aria-labelledby="exercise-name"><p id="goal"></p><p id="status" role="status"></p></section>
+  <section class="objective" aria-labelledby="exercise-name"><p id="goal"></p></section>
   <div id="board" class="board" role="group" aria-label="Игровое поле" aria-describedby="goal"></div>
   <dl class="stats" aria-label="Ходы упражнения">
     <div><dt>Ходов</dt><dd id="count"></dd></div>
@@ -365,6 +372,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <span id="hintLabel">Подсказка</span>
     </button>
     <button class="action" id="step">Показать ход</button>
+    <p id="status" role="status"></p>
     <button class="action" id="undo" aria-label="Отмена" title="Отмена">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h10q7 0 7 8v2"/></svg>
     </button>
@@ -414,8 +422,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <p class="muted">Отмена считается обратным ходом. Подсказка или показ хода учитываются до конца попытки.</p>
     <p class="muted">Минимум — точное число ходов до учебной цели с учётом зафиксированных клеток. «Осталось» показывает минимум из текущей позиции.</p>
   </details>
-  <button class="action" id="next">Следующее упражнение</button>
-  <footer class="version">Версия 0.3.0-rc.9</footer>
+  <button class="action" id="next" aria-label="Следующее упражнение"><span class="full-label">Следующее упражнение</span><span class="short-label">Далее →</span></button>
+  <footer class="version">Версия 0.3.0-rc.10</footer>
 </main>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
@@ -571,14 +579,14 @@ function render(){
   el('hintText').textContent='';
   el('board').replaceChildren(...b.map((n,p)=>drawTile(n,p,allowed,finished,cue)));
   el('status').className=finished?'success':'';
-  el('status').textContent=finished?(hints||demo?'Учебная цель достигнута с помощью':moves===minimum?'Самостоятельное оптимальное решение':'Учебная цель достигнута самостоятельно'):'Выбери плитку для перемещения';
+  el('status').textContent=finished?(hints||demo?'Решено с помощью':moves===minimum?'Оптимально без помощи':'Решено без помощи'):'Выбери плитку для перемещения';
   el('undo').disabled=!h.length;
   el('hint').disabled=finished||show;
   el('hint').classList.toggle('showing',show);
   el('hintLabel').textContent=show?'Плитка '+b[cue]:'Подсказка';
   el('step').disabled=finished;
   // Keep the next exercise within reach when the hint and demo are no longer needed.
-  if(finished)el('step').after(el('next'));
+  if(finished)el('hint').before(el('next'));
   else if(el('next').parentElement.classList.contains('controls'))el('explain').after(el('next'));
   const all=ids.flat();
   el('progress').textContent=`${all.filter(id=>rank(id)>0).length} / ${total}`;
@@ -596,7 +604,19 @@ function render(){
   refreshOptions();
   saveProgress();
 }
-options(el('skill'),groups.map(g=>g.name));el('skill').onchange=()=>start(+el('skill').value,0);el('exercise').onchange=()=>start(gi,+el('exercise').value);el('undo').onclick=()=>{if(h.length){b=h.pop();moves++;show=false;render();}};el('reset').onclick=()=>start(gi,ei);el('hint').onclick=()=>{if(!show&&remaining()>0){show=true;hints++;render();}};el('step').onclick=()=>{const p=best();if(p!==undefined)move(p,true);};el('next').onclick=()=>{if(ei+1<groups[gi].tasks.length)start(gi,ei+1);else start((gi+1)%groups.length,0);};el('clearProgress').onclick=()=>{if(confirm('Удалить все результаты тренировок и начать заново?')){records={};try{localStorage.removeItem(storageKey);storageOK=true;notice('');}catch{storageOK=false;notice('Сохранение недоступно.');}start(0,0);}};
+function openExercise(g,e){
+  start(g,e);
+  window.scrollTo(0,0);
+}
+options(el('skill'),groups.map(g=>g.name));
+el('skill').onchange=()=>openExercise(+el('skill').value,0);
+el('exercise').onchange=()=>openExercise(gi,+el('exercise').value);
+el('undo').onclick=()=>{if(h.length){b=h.pop();moves++;show=false;render();}};el('reset').onclick=()=>start(gi,ei);el('hint').onclick=()=>{if(!show&&remaining()>0){show=true;hints++;render();}};el('step').onclick=()=>{const p=best();if(p!==undefined)move(p,true);};
+el('next').onclick=()=>{
+  if(ei+1<groups[gi].tasks.length)openExercise(gi,ei+1);
+  else openExercise((gi+1)%groups.length,0);
+};
+el('clearProgress').onclick=()=>{if(confirm('Удалить все результаты тренировок и начать заново?')){records={};try{localStorage.removeItem(storageKey);storageOK=true;notice('');}catch{storageOK=false;notice('Сохранение недоступно.');}start(0,0);}};
 if(!restore())start(0,0);
 // Theme changes must not restart a drill, increment attempts or rewrite saved progress.
 addEventListener('pageshow',event=>{if(event.persisted)readTheme()});
