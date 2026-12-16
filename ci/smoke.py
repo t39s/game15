@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0-rc.10"
+            release = "Версия 0.3.0-rc.11"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -60,23 +60,46 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 page.get_by_role("button", name="Меню", exact=True).tap()
                 return page.get_by_role("dialog", name="Меню")
 
+            def check_dialog(dialog):
+                expect(dialog).to_be_visible()
+                assert dialog.evaluate("""dialog => {
+                    const title = dialog.querySelector('header > :first-child').getBoundingClientRect();
+                    const close = dialog.querySelector('.menu-close').getBoundingClientRect();
+                    return title.right <= close.left && dialog.scrollWidth <= dialog.clientWidth &&
+                        dialog.scrollHeight <= dialog.clientHeight + 1 &&
+                        [...dialog.querySelectorAll('button, a')].every(el => {
+                            const r = el.getBoundingClientRect();
+                            return Math.min(r.width, r.height) >= 44 && r.left >= 0 && r.top >= 0 &&
+                                r.bottom <= innerHeight && r.right <= innerWidth;
+                        });
+                }""")
+
             m = menu()
             close = m.locator(".menu-close").bounding_box()
             assert min(close["width"], close["height"]) >= 44
             assert m.locator("nav").locator("button, a").all_text_contents() == [
-                "Правила игры", "Тренажер навыков", "Решатель задач", "Оформление"]
+                "Правила игры", "Тренажёр навыков", "Решатель задач", "Оформление"]
             m.get_by_role("button", name="Правила игры").tap()
             rules = page.get_by_role("dialog", name="Правила игры")
             expect(rules).to_be_visible()
             expect(rules.get_by_text("12, 15 декабря 2026.", exact=False)).to_be_visible()
-            expect(rules.get_by_role("link", name="Тренажер навыков")).to_have_count(0)
+            expect(rules.get_by_role("link", name="Тренажёр навыков")).to_have_count(0)
             rules.get_by_role("button", name="OK").tap()
             # A theme change must not restart the game or reset lunar progress.
             page.set_viewport_size({"width":375,"height":575})
             saved = page.evaluate("localStorage.getItem('game15.lunar.v1')")
             active = "poster"
             for name, css in [("study","k4"), ("tuning","k1"), ("halo","k5"), ("poster","k2")]:
-                menu().get_by_role("button", name="Оформление").tap()
+                m = menu()
+                check_dialog(m)
+                if active == "tuning":
+                    page.set_viewport_size({"width":390,"height":664})
+                    expect(m).to_have_css("height", "664px")
+                    check_dialog(m)
+                    page.set_viewport_size({"width":375,"height":575})
+                    expect(m).to_have_css("height", "575px")
+                m.get_by_role("button", name="Оформление").tap()
+                check_dialog(page.locator("#themes"))
                 choices = page.locator("#themes .choice")
                 expect(choices).to_have_count(4)
                 expect(page.locator(".choice[aria-pressed=true]")).to_have_attribute("data-theme", active)
@@ -96,6 +119,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 rules.get_by_role("button", name="OK").tap()
                 expect(rules).to_be_hidden()
                 page.tap("#new")
+                check_dialog(page.locator("#ask"))
+                assert page.locator("#no").bounding_box()["y"] == page.locator("#yes").bounding_box()["y"]
                 page.tap("#no")
                 assert page.evaluate("localStorage.getItem('game15.lunar.v1')") == saved
                 page.reload()
@@ -107,6 +132,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                     menu().get_by_role("link", name="Решатель задач").tap()
                 expect(page.locator("html")).to_have_attribute("data-theme", name)
                 assert page.locator("h1").evaluate("el => getComputedStyle(el).fontFamily.split(',')[0]") == family
+                heading_style = """el => {
+                    const style = getComputedStyle(el);
+                    return [style.fontSize, style.fontWeight, style.letterSpacing, style.lineHeight];
+                }"""
+                solver_heading = page.locator("h1").evaluate(heading_style)
                 assert board(page, "#board .cell") == current
                 page.goto(url + "/solver.html#task=" + one)
                 page.tap("#solve")
@@ -136,9 +166,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 assert board(page, "#grid > *") == current
                 # The trainer uses the same theme and keeps the selected drill on reload.
                 with page.expect_navigation():
-                    menu().get_by_role("link", name="Тренажер навыков").tap()
+                    menu().get_by_role("link", name="Тренажёр навыков").tap()
                 expect(page.locator("html")).to_have_attribute("data-theme", name)
                 assert page.locator("h1").evaluate("el => getComputedStyle(el).fontFamily.split(',')[0]") == family
+                assert page.locator("h1").evaluate(heading_style) == solver_heading
                 expect(page.locator("#board .legal")).to_have_count(0)
                 expect(page.locator("#board .lock")).to_have_count(1)
                 expect(page.locator("#board .destination")).to_have_count(1)
@@ -160,7 +191,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 active = name
             page.set_viewport_size({"width":375,"height":667})
             with page.expect_navigation():
-                menu().get_by_role("link", name="Тренажер навыков").tap()
+                menu().get_by_role("link", name="Тренажёр навыков").tap()
             assert page.url.endswith("/trainer.html")
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.get_by_role("heading", name="Тренажёр навыков", level=1)).to_be_visible()
