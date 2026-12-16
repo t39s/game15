@@ -25,7 +25,8 @@
     --board:#47596b;
     --top:env(safe-area-inset-top,0px); --bottom:env(safe-area-inset-bottom,0px);
     --available:calc(100dvh - var(--top) - var(--bottom));
-    --width:min(88.27vw,414px,max(264px,var(--available) - 298px));
+    --header-width:min(88.27vw,414px);
+    --width:min(var(--header-width),max(264px,var(--available) - 298px));
     --gap:clamp(0px,(var(--available) - var(--width) - 302px)/8,26px);
   }
   :root[data-theme=study] {
@@ -54,8 +55,9 @@
   }
   main {
     width:min(var(--width),100% - 24px); margin:auto; display:flex; flex-direction:column;
-    padding-top:calc(3px + 1.55 * var(--gap));
+    padding-top:calc(2px + 1.94 * clamp(0px,(var(--available) - var(--header-width) - 332px)/8.4,22px));
   }
+  header { width:min(var(--header-width),100vw - 24px); align-self:center }
   p,h1 { margin:0 }
   a,button { text-decoration:none; color:inherit; touch-action:manipulation; cursor:pointer }
   button,textarea { font:inherit; color:inherit; border:0; border-radius:var(--radius) }
@@ -64,13 +66,13 @@
   button:active:enabled { filter:brightness(.88) }
   :is(a,button,textarea):focus-visible { outline:2px solid var(--action); outline-offset:2px }
   svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.75; fill:none; flex:none }
-  .top,.top a,.top p,.reading,#replace { display:flex; align-items:center; gap:7px }
+  .top,.top a,.top p,.reading,#replace { display:flex; align-items:center; gap:6px }
   .top,.reading { justify-content:space-between }
   .top a { min-height:44px; font-size:15px; font-weight:640; letter-spacing:-.03em }
-  .top p { font-size:10.5px; font-weight:710; letter-spacing:.095em }
+  .top p { font-size:11.5px; font-weight:700; letter-spacing:.08em }
   .top p:after { content:""; width:15px; height:15px; background:var(--signal) }
   .top svg,#replace svg { width:19px; height:19px; stroke-width:1.5 }
-  h1 { font-size:clamp(24px,7.5vw,33px); font-weight:640; line-height:1.15; letter-spacing:-.045em; padding:6px 0 }
+  h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-spacing:-.04em; padding:5px 0 6px }
   /* Keep the same board element and Moon canvas throughout search and replay. */
   #board {
     display:grid; grid-template:repeat(4,minmax(0,1fr))/repeat(4,minmax(0,1fr));
@@ -116,7 +118,7 @@
     justify-content:center; width:100%; font-size:15px; min-height:44px; background:transparent;
     border-radius:0; font-weight:550; margin-top:calc(3px + 1.06 * var(--gap));
   }
-  footer { text-align:center; font-size:11.5px; color:var(--sub); margin:calc(3px + .65 * var(--gap)) 0 6px }
+  footer { text-align:center; font-size:12px; font-weight:480; color:var(--sub); margin:calc(3px + .65 * var(--gap)) 0 6px }
   #input-box,#search-box { display:grid; gap:12px; margin-top:calc(12px + var(--gap)) }
   #solve,#paste { width:100%; min-height:53px; font-size:18px }
   #solve.cancel { color:var(--ink); background:var(--key); border:1px solid currentColor }
@@ -131,9 +133,9 @@
 
   /* Плакат */
   [data-theme=poster] {
-    .top { border-bottom:3px solid; padding-bottom:calc(var(--gap)*.22) }
+    .top { border-bottom:3px solid; padding-bottom:0 }
     .top p,#count,#replace { color:var(--action) }
-    h1 { font-size:clamp(28px,min(9.7vw,var(--width) / 7.6),43px); font-weight:775; letter-spacing:-.062em }
+    h1 { font-size:clamp(25px,8.35vw,37px); font-weight:755; letter-spacing:-.052em }
     .cell:not(.empty) { -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px) }
     #board:not(.preview-moon) {
       background-color:#d0cfcb; border:1px solid var(--ink);
@@ -157,7 +159,7 @@
       #board { margin-top:calc(1px + .23 * var(--gap)) }
     }
     #meter { order:-1; margin-top:calc(.48 * var(--gap)) }
-    #count strong { font-size:clamp(30px,5.9dvh,50px); font-weight:730; letter-spacing:-.087em }
+    #count strong { font-size:clamp(30px,5.9dvh,50px); font-weight:730; letter-spacing:-.05em }
     .track { margin-top:calc(.2 * var(--gap)) }
     nav { grid-template-columns:1fr 1fr 1.52fr 1fr 1fr; gap:3px; margin-top:calc(4px + .78 * var(--gap)) }
     nav button,#play { height:clamp(48px,7.6dvh,64px) }
@@ -174,7 +176,7 @@
     --dot:18px; --fill:#e43c29;
     .top p:after { width:28px; background:radial-gradient(circle at 0 100%,#1d45c3 68%,transparent 71%) left/50% 100% no-repeat,
       radial-gradient(circle at 0 100%,#ed462c 68%,transparent 71%) right/50% 100% no-repeat }
-    h1 { font-size:clamp(26px,9vw,38px); font-weight:550; letter-spacing:-.043em }
+    h1 { font-size:clamp(25px,8vw,36px); font-weight:550; letter-spacing:-.04em }
     #board { gap:3px; margin-top:calc(4px + 1.04 * var(--gap)) }
     #moon { opacity:.8 }
     .cell { font-weight:540; font-size:11cqw; letter-spacing:-.025em }
@@ -206,7 +208,7 @@
       padding:3%; gap:3%; border-radius:19px; background:#d5d3c9;
       box-shadow:inset 0 3px 7px #221f1659,0 1px 1px white;
     }
-    .cell { font-size:9.1cqw; font-weight:540; border-radius:10px }
+    .cell { font-size:9.6cqw; font-weight:545; border-radius:10px }
     .cell:not(.empty) {
       box-shadow:0 2px 0 #0002,0 4px 5px #17171240,inset 0 1px 0 #fff8,inset 0 -2px 2px #0001;
       -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
@@ -231,7 +233,7 @@
     body { background:radial-gradient(ellipse at 93% 39%,#ffbfa787,transparent 42%),
       radial-gradient(ellipse at 22% 55%,#7458ffb0,transparent 50%),linear-gradient(#faf9ff,#efebff 60%,#fcf5f8) }
     .top p:after { border-radius:50%; background:linear-gradient(#ffa69b,#795bff); box-shadow:0 1px 9px #8d68f585 }
-    h1 { text-align:center; font-weight:500; font-size:clamp(24px,8vw,38px); margin-top:calc(.34 * var(--gap)) }
+    h1 { text-align:center; font-weight:510; font-size:clamp(22px,6.9vw,32px); margin-top:0 }
     #board { gap:2.5% }
     #moon { filter:grayscale(.85); opacity:.8; box-shadow:0 0 15px 7px #fff,0 0 46px 20px #894afe88 }
     .cell { font-weight:540; font-size:9.6cqw; border-radius:23% }
@@ -251,7 +253,7 @@
   @media (max-width:350px), (max-height:590px) {
     :root[data-theme] nav { gap:4px }
     :root[data-theme] .reading { font-size:14px }
-    :root[data-theme] h1 { padding-block:4px }
+    :root[data-theme] h1 { padding-block:5px 4px }
     :root[data-theme] #play { max-width:58px }
     :root[data-theme=halo] #play { max-height:58px }
   }
@@ -407,7 +409,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </nav>
   </section>
   <button id="replace" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h19l-5-5M22 17H3l5 5"/></svg>Заменить задачу</button>
-  <footer>Версия 0.3.0-rc.10</footer>
+  <footer>Версия 0.3.0-rc.11</footer>
 </main>
 <script>
   "use strict";

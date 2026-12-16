@@ -68,7 +68,7 @@ svg { width:20px; height:20px; stroke:currentColor; stroke-width:1.75; stroke-li
 .top,.top a,.top p,.stats,.stats div,.action,summary,.legend span { display:flex; align-items:center; gap:6px }
 .top,.stats { justify-content:space-between }
 .top a { min-height:44px; font-size:15px; font-weight:640; letter-spacing:-.03em }
-.top p { font-size:10.5px; font-weight:710; letter-spacing:.095em }
+.top p { font-size:11.5px; font-weight:700; letter-spacing:.08em }
 .top p:after { content:""; width:15px; height:15px; background:var(--signal) }
 .top svg { width:19px; height:19px; stroke-width:1.5 }
 h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-spacing:-.04em; padding:5px 0 0 }
@@ -85,7 +85,7 @@ h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-s
 .picker select { min-width:0; max-width:100%; position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px }
 .exercise { font-weight:660; color:var(--heading); font-size:clamp(18px,5.55vw,24px); letter-spacing:-.04em }
 #skill-name { padding-top:5px }
-#exercise-name { padding-bottom:5px }
+#exercise-name { padding-bottom:5px; text-wrap:balance }
 .objective { margin:calc(3px + .34 * var(--gap)) 0 calc(6px + .68 * var(--gap)) }
 #goal { font-size:clamp(14px,4vw,16px); line-height:1.28; font-weight:510; letter-spacing:-.017em }
 .board {
@@ -114,7 +114,7 @@ h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-s
 .stats dd { font-weight:660; font-size:18px }
 .controls { display:grid; grid-template-columns:1fr 1.28fr 44px 44px; gap:5px; margin-top:calc(3px + .68 * var(--gap)) }
 .action {
-  justify-content:center; width:100%; min-height:48px; font-size:clamp(12.5px,3.65vw,16px);
+  justify-content:center; width:100%; min-height:48px; font-size:clamp(13px,3.8vw,16px);
   font-weight:610; line-height:1.1; background:var(--key); border-radius:var(--radius); letter-spacing:-.025em;
 }
 #hint { background:var(--signal); color:var(--on-signal); gap:4px }
@@ -135,19 +135,19 @@ h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-s
 #storageNotice { color:#842c19 }
 #next { margin-top:10px }
 main:not(:has(.success)) #next { order:1 }
-.version { order:2; text-align:center; color:var(--sub); margin-top:15px; font-size:11.5px }
+.version { order:2; text-align:center; color:var(--sub); margin-top:15px; font-size:12px; font-weight:480 }
 details { border-top:1px solid var(--line); font-size:14px; line-height:1.43 }
 #results { margin-top:calc(5px + .45 * var(--gap)); padding-top:10px; border-top:1px solid var(--line) }
 #results h2 { margin:0; font-size:15px; font-weight:710 }
-.progress-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin:7px 0 5px }
-.progress-counts div { min-width:0 }
-.progress-counts dt { font-size:11.5px; line-height:1.2; color:var(--sub); overflow-wrap:anywhere }
-.progress-counts dd { margin:2px 0 0; font-size:14px; font-weight:710; white-space:nowrap; font-variant-numeric:tabular-nums }
+.progress-counts { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; margin:7px 0 5px }
+.progress-counts div:last-child { justify-self:end }
+.progress-counts dt { font-size:12px; line-height:1.25; color:var(--sub); letter-spacing:-.02em }
+.progress-counts dd { margin:3px 0 0; font-size:16px; font-weight:660; white-space:nowrap; font-variant-numeric:tabular-nums }
 #progressDetails { border-top:0 }
 #progressDetails p { margin-bottom:6px }
-.progress-detail-list { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; margin:0 0 10px; font-size:13px }
+.progress-detail-list { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; margin:0 0 12px; font-size:14px }
 .progress-detail-list dd { margin:0; text-align:right; font-variant-numeric:tabular-nums }
-summary { min-height:46px; font-size:14px; letter-spacing:-.025em; font-weight:535; list-style:none; justify-content:space-between }
+summary { min-height:46px; font-size:14px; letter-spacing:-.02em; font-weight:590; list-style:none; justify-content:space-between }
 summary::-webkit-details-marker { display:none }
 summary:after { transform:rotate(-45deg); margin-bottom:0 }
 details[open] summary:after { transform:rotate(45deg) }
@@ -162,7 +162,7 @@ details p { margin:0 0 12px }
 [data-theme=poster] {
   .top { border-bottom:3px solid }
   .top p { color:var(--action) }
-  h1 { font-weight:755; font-size:clamp(25px,8.35vw,37px); letter-spacing:-.063em }
+  h1 { font-weight:755; font-size:clamp(25px,8.35vw,37px); letter-spacing:-.052em }
   .exercise { font-size:clamp(20px,6.1vw,25px); font-weight:690 }
   .board { gap:1px; border:1px solid; background:#252526 }
   .empty { background:repeating-linear-gradient(-45deg,#f8f7f2 0 5px,#e6e5e0 5px 7px) }
@@ -222,6 +222,8 @@ details p { margin:0 0 12px }
 @media (max-width:350px) {
   .controls,[data-theme=tuning] .controls { gap:3px; grid-template-columns:1fr 1.15fr 44px 44px }
   #hint { gap:1px }
+  .progress-counts { gap:4px }
+  .progress-counts dt { font-size:11.5px }
   #hint svg { width:15px }
   .stats,.stats div { gap:3px; font-size:12px }
   summary { font-size:13px }
@@ -423,7 +425,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <p class="muted">Минимум — точное число ходов до учебной цели с учётом зафиксированных клеток. «Осталось» показывает минимум из текущей позиции.</p>
   </details>
   <button class="action" id="next" aria-label="Следующее упражнение"><span class="full-label">Следующее упражнение</span><span class="short-label">Далее →</span></button>
-  <footer class="version">Версия 0.3.0-rc.10</footer>
+  <footer class="version">Версия 0.3.0-rc.11</footer>
 </main>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
