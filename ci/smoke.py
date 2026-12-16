@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0-rc.8"
+            release = "Версия 0.3.0-rc.9"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -88,6 +88,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
                 expect(page.locator("main")).to_have_class("face " + css)
                 expect(page.locator("dialog[open]")).to_have_count(0)
                 check_layout()
+                menu().get_by_role("button", name="Правила игры").tap()
+                expect(rules.locator(".rule-art")).to_be_visible()
+                expect(rules.locator(".text p")).to_have_count(3)
+                expect(rules.get_by_role("link")).to_have_count(2)
+                assert rules.evaluate("e => e.scrollTop === 0 && e.scrollWidth <= e.clientWidth")
+                rules.get_by_role("button", name="OK").tap()
+                expect(rules).to_be_hidden()
                 page.tap("#new")
                 page.tap("#no")
                 assert page.evaluate("localStorage.getItem('game15.lunar.v1')") == saved

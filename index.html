@@ -199,11 +199,6 @@ main.face.k5 .board,main.face.k5 .light{margin-top:calc(-.5 * var(--cut))}
 .dialog-actions{gap:12px;margin-top:30px}
 .dialog-actions button,.ok{border:1px solid #fff6;background:#fff1;border-radius:14px;height:55px;flex:1;font-weight:600}
 #no,.ok{background:#f6f6f6;color:#111}
-.text{position:relative;z-index:1;margin-top:38px;line-height:1.45;font-size:17px}
-.text p{margin:0 0 17px}
-#moon-credit,#moon-created{font-size:14px;color:#ccc}
-.ok{position:relative;width:52%;margin:12px auto;display:block}
-#rules .sheet{overflow:auto}
 .k1 .sheet header{justify-content:center}
 .k1 .menu-close,.k5 .menu-close{position:absolute;right:0}
 .k1 .visual{top:calc(116px - var(--cut)*.27)}
@@ -267,6 +262,85 @@ main.face.k5 .board,main.face.k5 .light{margin-top:calc(-.5 * var(--cut))}
 .thumbnail .face{transform:scale(var(--thumb))}
 /* Keep the whole grid square tappable, including the cut corners of a sector. */
 main.face.k4 .cell:after{content:'';position:absolute;inset:0;pointer-events:auto}
+/* Rules share one reading order across the four themes. */
+#rules[open] { overflow-y:auto; background:var(--paper) }
+#rules .sheet {
+ position:relative; inset:auto; transform:none; height:auto; min-height:100%;
+ width:min(100%,440px); margin:auto; padding:0 clamp(16px,5.8vw,26px) 18px;
+ display:flex; flex-direction:column; background:none; overflow:clip;
+ --room:calc(var(--vh) - var(--t) - var(--b)); --air:clamp(11px,(var(--room) - 450px)/10,34px);
+ --moon:url(moon.webp) center/cover;
+}
+#rules .sheet>* { flex:none }
+#rules header { margin:0; height:auto; flex-direction:column; gap:var(--air); align-items:stretch }
+#rules h2 { line-height:1.08; font-size:clamp(26px,8vw,34px) }
+#rules .text { margin:var(--air) 0; font-size:clamp(15px,4.35vw,17px); line-height:1.36; text-wrap:pretty }
+#rules .text p+p { margin-top:var(--air) }
+#rules .credits { margin-top:auto; font-size:13px; line-height:1.4; color:#bdbdc4; letter-spacing:0 }
+#rules .credits a { text-underline-offset:3px }
+#rules .credits a:focus-visible { outline-offset:2px }
+#rules .ok { width:52%; height:49px; margin:var(--air) auto 0 }
+.rule-art { position:relative; pointer-events:none; filter:grayscale(1) }
+.rule-art:before,.rule-art:after { content:''; position:absolute }
+.rule-art i { display:none }
+/* Плакат */
+.k2 #rules .sheet { --air:clamp(10px,(var(--room) - 480px)/11,29px) }
+.k2 #rules .rule-art { height:calc(3.9 * var(--air)); margin:0 -26px; overflow:hidden }
+.k2 #rules .rule-art:before {
+ width:85%; aspect-ratio:1; bottom:0; right:-8%; border-radius:50%; background:var(--moon);
+}
+.k2 #rules h2 { font-size:clamp(34px,11.3vw,49px) }
+.k2 #rules .text { counter-reset:section; border-bottom:1px solid #fff9; padding-bottom:var(--air) }
+.k2 #rules .text p { display:grid; grid-template-columns:34px 1fr; border-top:1px solid #fff9; padding-top:calc(.65 * var(--air)) }
+.k2 #rules .text p:before { counter-increment:section; content:counter(section,decimal-leading-zero); font-size:12px; padding-top:3px; color:#c3c4cb }
+/* Этюд */
+.k4 #rules .rule-art {
+ display:grid; grid-template-columns:1fr 1fr 2fr 2fr; grid-template-rows:1fr 1fr;
+ width:min(100%,calc(18 * var(--air))); aspect-ratio:3; margin-top:var(--air);
+}
+.k4 #rules .rule-art:before { position:static; grid-area:1/1/3/2; background:#efefec; border-radius:100% 0 0 100% / 50% }
+.k4 #rules .rule-art:after { position:static; grid-area:1/4/3/5; background:var(--moon); border-radius:50% }
+.k4 #rules .rule-art i { display:block }
+.k4 #rules i:nth-child(1) { grid-area:1/2; background:#666; clip-path:polygon(0 0,100% 100%,0 100%) }
+.k4 #rules i:nth-child(2) { grid-area:2/2; border-bottom-right-radius:100%; background:#aaa }
+.k4 #rules i:nth-child(3) { grid-area:1/3/3/4; border-top-left-radius:100%; background:#393939 }
+.k4 #rules .text p { position:relative; padding-left:28px }
+.k4 #rules .text p:before { content:''; position:absolute; top:.27em; left:0; width:15px; height:15px; background:#ddd; border-radius:50% }
+.k4 #rules .text p:nth-child(2):before { border-radius:0; background:#999 }
+.k4 #rules .text p:nth-child(3):before { border-radius:0 100% 0 0 }
+/* Камертон */
+.k1 #rules .rule-art {
+ margin-top:var(--air); display:flex; justify-content:space-evenly; align-items:center;
+ padding:15px 0 25px; border-radius:14px; background:linear-gradient(145deg,#191919,#090909);
+ box-shadow:inset 0 2px 6px #000,0 1px 1px #fff3;
+}
+.k1 #rules .rule-art:after {
+ inset:auto 8% 7px; height:8px;
+ background:repeating-linear-gradient(90deg,#ddd 0 1px,transparent 1px 5%) left bottom/100% 8px no-repeat,
+ repeating-linear-gradient(90deg,#888 0 1px,transparent 1px 1.25%) left bottom/100% 4px no-repeat;
+ border-right:1px solid #ddd;
+}
+.k1 #rules .rule-art i {
+ display:block; width:min(22%,calc(4 * var(--air))); aspect-ratio:1;
+ background:var(--moon); border-radius:50%; box-shadow:0 0 0 1px #ffffff38;
+}
+.k1 #rules i:first-child { box-shadow:inset 0 0 0 40px #101010e8,0 0 0 1px #fff3 }
+.k1 #rules i:nth-child(2) { background:linear-gradient(90deg,#101010e8 50%,transparent 50%),var(--moon) }
+.k1 #rules h2 { text-align:center; font-size:clamp(24px,7vw,30px) }
+.k1 #rules .text p+p { border-top:1px solid #ffffff24; padding-top:calc(.65 * var(--air)) }
+.k1 #rules .ok { background:linear-gradient(#fff,#dddcd5); box-shadow:0 3px 0 #111,0 6px 9px #0008 }
+/* Ореол */
+.k5 #rules { background:radial-gradient(ellipse at 50% 12%,#242431,#0c0c13 36%,#070709 75%); text-align:center }
+.k5 #rules .rule-art {
+ width:calc(4 * var(--air)); aspect-ratio:1; margin:calc(1.6 * var(--air)) auto .4em;
+ border-radius:50%; filter:none;
+ background:linear-gradient(155deg,#181923d9,#0d0e16fa 85%),var(--moon);
+ box-shadow:0 2px 2px #fff,0 5px 13px #f4f3ff88,0 5px 36px #a5b1ff66;
+}
+.k5 #rules h2 { font-size:clamp(22px,6.6vw,28px); letter-spacing:.06em }
+.k5 #rules .text { letter-spacing:0; text-wrap:balance }
+.k5 #rules .ok { background:linear-gradient(#fff,#e2e2e6); box-shadow:0 2px 24px #dedeff33 }
+.k4 #rules .text,.k5 #rules .text { line-height:1.45 }
 </style>
 <style>
 /* Variable font subsets for Game15, from Fontsource.
@@ -385,7 +459,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  <div class="art" aria-hidden="true"></div>
  <div id="grid" class="board" role="group" aria-label="Игровое поле 4 на 4"></div>
  <button class="new" id="new"><svg class="reset" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6a9 9 0 1 1-2 10M6 1v6h6"/></svg>Новая игра<svg class="arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3l9 9-9 9"/></svg><span class="tri"></span></button>
- <footer class="game-version ver"><small>Версия 0.3.0-rc.8</small></footer>
+ <footer class="game-version ver"><small>Версия 0.3.0-rc.9</small></footer>
 </main>
 </div>
 <p id="notice" role="status"></p>
@@ -413,13 +487,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </dialog>
 <dialog id="rules" aria-labelledby="how">
  <section class="sheet">
-  <header><h2 id="how">Правила игры</h2></header>
+  <header><div class="rule-art" aria-hidden="true"><i></i><i></i><i></i></div><h2 id="how">Правила игры</h2></header>
   <div class="text">
    <p>Расположите плитки с числами от 1 до 15 по порядку, слева направо и сверху вниз. Оставьте нижнюю правую клетку пустой.</p>
    <p>Нажмите на плитку, соседнюю с пустой клеткой по горизонтали или вертикали. Плитка займёт свободное место.</p>
    <p>Чем ближе плитки к своим местам, тем светлее Луна. Когда головоломка решена, наступает полнолуние.</p>
+  </div>
+  <div class="credits">
    <p id="moon-credit">Фото <a href="https://commons.wikimedia.org/wiki/File:Full_Moon_Luc_Viatour.jpg">Luc Viatour</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
-   <p id="moon-created">Создано ChatGPT 6.2.<br>12, 15 декабря 2026.</p>
+   <p id="moon-created">Создано ChatGPT 6.2. 12, 15 декабря 2026.</p>
   </div>
   <button class="ok" autofocus>OK</button>
  </section>
