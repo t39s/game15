@@ -26,7 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0-rc.9"
+            release = "Версия 0.3.0-rc.10"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -198,13 +198,24 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             expect(page.locator("#count")).to_have_text("0")
             page.get_by_role("button", name="Следующее упражнение", exact=True).tap()
             assert page.locator("#exercise").input_value() != old_exercise
+            assert page.evaluate("window.scrollY === 0")
+            page.set_viewport_size({"width":320,"height":568})
+            page.select_option("#skill", "4")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.set_viewport_size({"width":375,"height":667})
             # Check completion, persisted rank, and the next exercise action.
             page.select_option("#skill", "3")
             expect(page.locator("#board .lock")).to_have_count(12)
             expect(page.locator("#board .goal")).to_have_count(3)
             expect(page.locator("#board .empty.correct")).to_have_count(1)
-            for _ in range(4):
+            for _ in range(3):
                 page.tap("#step")
+            y = page.locator("#board").bounding_box()["y"]
+            step = page.locator("#step").bounding_box()
+            page.tap("#step")
+            assert abs(page.locator("#board").bounding_box()["y"] - y) < 1
+            page.touchscreen.tap(step["x"] + step["width"]/2, step["y"] + step["height"]/2)
+            expect(page.locator("#exercise")).to_have_value("0")
             expect(page.locator("#status")).to_contain_text("с помощью")
             expect(page.locator("#progress")).to_have_text("1 / 17")
             page.reload()
@@ -225,6 +236,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             expect(page.locator("#progress")).to_have_text("1 / 17")
             expect(page.locator(".controls #next")).to_be_visible()
             page.tap("#next")
+            assert page.evaluate("window.scrollY === 0")
             expect(page.locator("#exercise")).to_have_value("1")
             expect(page.locator("#step")).to_be_enabled()
             for tile in (12, 15, 11, 12):
