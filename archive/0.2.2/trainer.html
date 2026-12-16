@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c7d0d9">
+<title>Тренажёр навыков</title>
+<style>
+  :root { color-scheme:light; --bg:#c7d0d9; --surface:#e2e8ee; --ink:#172a3b; --muted:#526478; --blue:#245b86; --line:#b9c5d0; --tile:#dce4eb; --board:#47596b; }
+  * { box-sizing:border-box; }
+  body { min-height:100vh; min-height:100svh; margin:0; color:var(--ink); background:var(--bg); font:16px/1.35 system-ui,sans-serif;
+    padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); }
+  main { width:min(100%,420px); margin:auto; padding:16px 18px 22px; border:1px solid var(--line); border-radius:20px; background:var(--surface); }
+  header { border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .brand { margin:0; color:var(--muted); font-size:.685rem; font-weight:700; letter-spacing:.03em; }
+  .top a { color:var(--blue); text-decoration:none; font-weight:700; min-height:44px; display:inline-flex; align-items:center; padding:0 6px; gap:8px; }
+  .top a svg { fill:none; stroke:currentColor; stroke-width:2; width:12px; height:16px; flex:none; }
+  h1 { font-size:clamp(1.25rem,6.65vw,1.65rem); line-height:1.16; margin:17px 0 13px; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+  .selectors { display:grid; gap:6px; }
+  .select-row { display:grid; grid-template-columns:5.7rem minmax(0,1fr); align-items:center; gap:6px; }
+  .select-row label { font-size:.8rem; color:var(--muted); font-weight:700; }
+  select { width:100%; min-width:0; min-height:44px; padding:4px 6px; border:1px solid #8499aa; border-radius:10px; background:#edf2f6; color:var(--ink); font:inherit; }
+  .objective { padding:8px 10px; margin:8px 0; border-left:3px solid var(--blue); border-radius:0 8px 8px 0; background:#d7e1eb; }
+  #goal { font-size:.875rem; line-height:1.3; margin:0; }
+  .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:8px 0; }
+  .stats div { background:#d4dde5; padding:4px 5px; border-radius:8px; text-align:center; }
+  .stats dt { color:var(--muted); font-size:.72rem; }
+  .stats dd { margin:0; font-size:1.16rem; font-weight:750; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .board { width:min(100%,max(232px,42svh)); margin:0 auto; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding:8px; border-radius:14px; background:var(--board); }
+  .tile { aspect-ratio:1; position:relative; display:grid; place-items:center; border:0; border-radius:8px; padding:0; background:var(--tile); color:var(--ink);
+    font:750 clamp(1.125rem,6.5vw,1.65rem)/1 system-ui,sans-serif; font-variant-numeric:tabular-nums; cursor:pointer; touch-action:manipulation; }
+  .tile:disabled { opacity:1; cursor:default; }
+  .tile.lock { background:#9baabb; color:#2b3c4d; }
+  .tile.empty { background:transparent; color:#f4f6f8; }
+  .tile.target { background:#a8cce8; }
+  .tile.correct { background:#b8d7c3; }
+  .tile.hint { box-shadow:inset 0 0 0 2px #a87311; background:#ecd39c; }
+  .tile .goal { position:absolute; bottom:3px; left:1px; right:1px; font-size:clamp(.54rem,2.4vw,.68rem); font-weight:600; line-height:1.05; }
+  .tile .legal { position:absolute; top:5px; right:5px; width:5px; height:5px; border-radius:50%; background:var(--blue); }
+  .controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:9px; }
+  .action { width:100%; min-height:44px; padding:7px 8px; border:1px solid #8499aa; border-radius:10px; background:#dae3eb;
+    color:var(--blue); cursor:pointer; font:700 .88rem/1.2 system-ui,sans-serif; touch-action:manipulation; }
+  .action.primary, main:has(#status.success) #next { background:var(--blue); color:white; border-color:transparent; }
+  .action:disabled { background:#d7e0e8; border-color:#adbac6; color:#5f7082; cursor:default; }
+  :is(a,button,select,summary):focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+  .tile:focus-visible { outline:2px solid #f4f8fc; outline-offset:1px; }
+  #status { font-size:.88rem; font-weight:650; margin:8px 0 2px; }
+  #status.success { color:#22683f; }
+  #hintText { color:#59400f; font-weight:650; font-size:.84rem; margin:6px 0 0; }
+  #hintText:empty,#storageNotice:empty { display:none; }
+  #info,.muted { color:var(--muted); font-size:.8rem; }
+  #info { margin:4px 0; }
+  #next { margin-top:8px; }
+  details { margin-top:9px; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:#edf2f6; font-size:.86rem; }
+  details[open] { padding-bottom:10px; }
+  summary { min-height:44px; padding-block:11px; cursor:pointer; font-weight:700; color:var(--blue); }
+  details p { margin:6px 0; }
+  #progress { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; font-size:.72rem; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 10px; margin:8px 0; color:var(--muted); font-size:.76rem; }
+  .swatch { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:4px; border:1px solid #0002; }
+  #storageNotice { font-size:.8rem; color:#794019; }
+  #clearProgress { margin-top:7px; }
+  .version { margin-top:12px; text-align:center; font-size:.75rem; color:var(--muted); }
+  @media (max-height:700px) {
+    body { padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom)); }
+    main { padding-block:10px 14px; }
+    h1 { margin:6px 0 8px; }
+    header { margin-bottom:9px; }
+    .objective { margin-block:6px; }
+    .board { width:min(100%,max(232px,40svh)); }
+  }
+  @media (max-width:345px) {
+    main { padding-inline:12px; }
+    .select-row { grid-template-columns:5.1rem minmax(0,1fr); }
+    .select-row label { font-size:.72rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="top">
+      <a href="./"><svg aria-hidden="true" viewBox="0 0 12 16"><path d="m8 3-5 5 5 5"/></svg>К игре</a>
+      <p class="brand">ПЯТНАДЦАТЬ</p>
+    </div>
+    <h1>Тренажёр навыков</h1>
+  </header>
+  <div class="selectors">
+    <div class="select-row"><label for="skill">Навык</label><select id="skill"></select></div>
+    <div class="select-row"><label for="exercise">Упражнение</label><select id="exercise"></select></div>
+  </div>
+  <section class="objective" aria-labelledby="title">
+    <h2 class="sr-only" id="title"></h2>
+    <p id="goal"></p>
+  </section>
+  <dl class="stats" aria-label="Ходы упражнения">
+    <div><dt>Ходов</dt><dd id="count"></dd></div>
+    <div><dt>Минимум</dt><dd id="minimum"></dd></div>
+    <div><dt>Осталось</dt><dd id="remaining"></dd></div>
+  </dl>
+  <div id="board" class="board" role="group" aria-label="Игровое поле"></div>
+  <div class="controls" role="group" aria-label="Действия в упражнении">
+    <button class="action primary" id="hint">Подсказка</button>
+    <button class="action" id="step">Показать ход</button>
+    <button class="action" id="undo">Отмена</button>
+    <button class="action" id="reset">Заново</button>
+  </div>
+  <p id="hintText" role="status"></p>
+  <p id="status" role="status"></p>
+  <p id="info"></p>
+  <button class="action" id="next">Следующее упражнение</button>
+  <details id="explain">
+    <summary>Как читать поле и что отрабатываем</summary>
+    <p id="tip"></p>
+    <div class="legend">
+      <span><i class="swatch" style="background:#9baabb"></i>Зафиксирована</span>
+      <span><i class="swatch" style="background:#a8cce8"></i>Целевая</span>
+      <span><i class="swatch" style="background:#b8d7c3"></i>На месте</span>
+      <span><i class="swatch" style="background:#ecd39c"></i>Подсказка</span>
+    </div>
+    <p class="muted">Точка отмечает доступный ход. Подпись «Цель» обозначает требуемую позицию. Минимум — точное число ходов до учебной цели с учётом зафиксированных клеток.</p>
+  </details>
+  <details id="results">
+    <summary>Прогресс тренировок <small id="progress"></small></summary>
+    <p id="summary"></p>
+    <p id="record"></p>
+    <p class="muted">○ Не пройдено · ◐ С помощью · ✓ Самостоятельно · ★ Самостоятельно и оптимально</p>
+    <p class="muted">Отмена считается обратным ходом. Подсказка или показ хода учитываются до конца попытки.</p>
+    <button class="action" id="clearProgress">Сбросить прогресс</button>
+  </details>
+  <p id="storageNotice" role="status"></p>
+  <footer class="version">Версия 0.2.2</footer>
+</main>
+<script>
+'use strict';
+const adj=Array.from({length:16},(_,i)=>Array.from({length:16},(_,j)=>j).filter(j=>Math.abs((i>>2)-(j>>2))+Math.abs(i%4-j%4)===1));
+const solved=Array.from({length:16},(_,i)=>(i+1)%16);
+function solvable(b){let inv=0;for(let i=0;i<16;i++)for(let j=i+1;j<16;j++)if(b[i]&&b[j]&&b[i]>b[j])inv++;return (inv+4-(b.indexOf(0)>>2))%2===1;}
+// Specify only the didactically important cells; fill the rest deterministically.
+function layout(placements,locks=[]){const b=Array(16).fill(-1);for(const i of locks)b[i]=solved[i];for(const [p,n] of placements){if(b[p]!==-1)throw Error('Overlapping placement');b[p]=n;}const used=b.filter(n=>n!==-1);if(new Set(used).size!==used.length)throw Error('Duplicate tile');const free=b.map((n,i)=>n===-1?i:-1).filter(i=>i>=0);const rest=solved.filter(n=>!used.includes(n));free.forEach((p,i)=>b[p]=rest[i]);if(!solvable(b)){if(free.length<2)throw Error('Cannot fix parity');[b[free[0]],b[free[1]]]=[b[free[1]],b[free[0]]];}return b;}
+function scramble(seq){const b=solved.slice();for(const n of seq){const z=b.indexOf(0),p=b.indexOf(n);if(!adj[z].includes(p))throw Error('Invalid scramble');[b[z],b[p]]=[b[p],b[z]];}return b;}
+const outside=active=>solved.map((_,i)=>i).filter(i=>!active.includes(i));
+const square=[10,11,14,15],region=[9,10,11,13,14,15];
+const bottom=[8,9,10,11,12,13,14,15];
+const groups=[
+ {name:'1. Позиционирование пустой клетки',tip:'Пустая клетка — средство управления. Найди маршрут к нужной стороне плитки, не сдвигая защищённую плитку.',tasks:[
+ {name:'Обход слева',b:layout([[5,6],[6,0]]),lock:[5],targets:[[0,4]],goal:'Перемести пустую клетку в позицию слева от плитки 6. Плитка 6 остаётся на месте.'},
+ {name:'Обход у границы',b:layout([[1,2],[0,0]]),lock:[1],targets:[[0,2]],goal:'Переведи пустую клетку с левой стороны плитки 2 на правую, не смещая её.'}]},
+ {name:'2. Направленный сдвиг',tip:'Сдвиг плитки возможен только в соседнюю пустую клетку. Сначала подготовь пустую клетку с нужной стороны.',tasks:[
+ {name:'Сдвиг влево',b:layout([[5,6],[9,0]],[0,1,2,3]),lock:[0,1,2,3],targets:[[6,4]],goal:'Перемести плитку 6 на одну клетку влево от её исходной позиции.'},
+ {name:'Сдвиг вверх',b:layout([[9,10],[10,0]],[0,1,2,3]),lock:[0,1,2,3],targets:[[10,5]],goal:'Перемести плитку 10 на одну клетку вверх.'}]},
+ {name:'3. Транспортировка плитки',tip:'Сочетай сдвиг целевой плитки и перепозиционирование пустой клетки. Сохраняй собранную область.',tasks:[
+ {name:'К верхнему левому углу',b:layout([[10,1],[9,0]]),lock:[],targets:[[1,0]],goal:'Доставь плитку 1 в верхний левый угол.'},
+ {name:'Вдоль собранной строки',b:layout([[14,5],[11,0]],[0,1,2,3]),lock:[0,1,2,3],targets:[[5,4]],goal:'Доставь плитку 5 в начало второй строки, не нарушая первую.'},
+ {name:'После плитки 1',b:layout([[4,2],[2,0]],[0]),lock:[0],targets:[[2,1]],goal:'Установи плитку 2 рядом с плиткой 1, сохранив её.'},
+ {name:'После плитки 5',b:layout([[8,6],[6,0]],[0,1,2,3,4]),lock:[0,1,2,3,4],targets:[[6,5]],goal:'Установи плитку 6 рядом с плиткой 5, сохранив собранные клетки.'}]},
+ {name:'4. Циклическая перестановка',tip:'Обход пустой клеткой квадрата 2×2 возвращает её на исходное место и циклически переставляет три плитки. Выбери направление.',tasks:[
+ {name:'Цикл в одном направлении',b:scramble([15,11,12,15]),lock:outside(square),targets:[[11,10],[12,11],[15,14],[0,15]],goal:'Верни три плитки и пустую клетку квадрата 2×2 на целевые позиции.'},
+ {name:'Цикл в обратном направлении',b:scramble([12,11,15,12]),lock:outside(square),targets:[[11,10],[12,11],[15,14],[0,15]],goal:'Выполни обратный цикл, восстановив квадрат 2×2.'},
+ {name:'Цикл плиток 13–15',b:[1,2,3,4,5,6,7,8,9,10,11,12,0,15,13,14],lock:[0,1,2,3,4,5,6,7],targets:bottom.map(p=>[solved[p],p]),goal:'Восстанови порядок плиток 13–15, временно используя третью строку.'}]},
+ {name:'5. Совместное позиционирование пары',tip:'Последние две плитки строки или столбца не фиксируй по отдельности. Подготовь их взаимное положение, затем установи обе.',tasks:[
+ {name:'Горизонтальная пара',b:layout([[2,4],[3,3],[6,0]],[0,1]),lock:[0,1],targets:[[3,2],[4,3]],goal:'Установи плитки 3 и 4 на свои места, сохранив плитки 1 и 2.'},
+ {name:'Вертикальная пара',b:layout([[8,13],[12,9],[9,0]],[0,1,2,3,4]),lock:[0,1,2,3,4],targets:[[9,8],[13,12]],goal:'Установи плитки 9 и 13 в первый столбец, не нарушая собранные клетки.'},
+ {name:'Завершение второй строки',b:layout([[6,8],[7,7],[10,0]],[0,1,2,3,4,5]),lock:[0,1,2,3,4,5],targets:[[7,6],[8,7]],goal:'Совместно установи плитки 7 и 8, сохранив уже собранные клетки.'},
+ {name:'Вертикальная пара в области 2×3',b:layout([[9,14],[13,10],[10,0]],outside(region)),lock:outside(region),targets:[[10,9],[14,13]],goal:'Установи плитки 10 и 14, используя соседние столбцы.'}]},
+ {name:'6. Комбинация навыков',tip:'Это комплексная подзадача, а не новый элементарный приём. Используй ранее освоенные навыки для сборки оставшейся области.',tasks:[
+ {name:'Область 2×3',b:scramble([15,14,10,11,12,15,14,10,11,12,15,14]),lock:outside(region),targets:region.map(p=>[solved[p],p]),goal:'Собери оставшуюся область 2×3, не нарушая фиксированные клетки.'},
+ {name:'Область 2×4',b:layout([[8,13],[9,0],[10,10],[11,12],[12,9],[13,11]],[0,1,2,3,4,5,6,7]),lock:[0,1,2,3,4,5,6,7],targets:bottom.map(p=>[solved[p],p]),goal:'Собери две нижние строки, сохраняя две верхние.'}]}
+];
+const el=id=>document.getElementById(id);let gi=0,ei=0,b=[],h=[],hints=0,show=false,demo=0,dist,minimum,task,moves=0,recorded=false,records={},storageOK=true;
+const storageKey='game15.archive.0.2.2.skills.v1';
+const ids=[['blank-left','blank-edge'],['shift-left','shift-up'],['tile-1','tile-5','tile-2','tile-6'],['cycle-a','cycle-b','cycle-13-15'],['pair-3-4','pair-9-13','pair-7-8','pair-10-14'],['region-2x3','region-2x4']];
+const total=ids.flat().length, symbols=['○','◐','✓','★'], labels=['Не пройдено','С помощью','Самостоятельно','Самостоятельно и оптимально'];
+const currentId=()=>ids[gi][ei];
+const emptyRecord=()=>({attempts:0,completed:0,best:null,bestIndependent:null,rank:0});
+const rec=id=>records[id]||(records[id]=emptyRecord());
+const rank=id=>records[id]?.rank||0;
+const nonneg=n=>Number.isSafeInteger(n)&&n>=0;
+const positive=n=>Number.isSafeInteger(n)&&n>0;
+function notice(message){el('storageNotice').textContent=message;}
+function saveProgress(){if(!storageOK)return;try{localStorage.setItem(storageKey,JSON.stringify({version:1,records,active:{id:currentId(),b,h,hints,demo,show,moves,recorded}}));}catch{storageOK=false;notice('Сохранение недоступно. Прогресс хранится только до закрытия страницы.');}}
+function refreshOptions(){options(el('skill'),groups.map((g,i)=>g.name+' · '+ids[i].filter(id=>rank(id)>0).length+'/'+ids[i].length));el('skill').value=gi;options(el('exercise'),groups[gi].tasks.map((t,i)=>symbols[rank(ids[gi][i])]+' '+t.name));el('exercise').value=ei;}
+function prepare(g,e){gi=g;ei=e;task=groups[g].tasks[e];dist=makeDist(task);minimum=dist.get(key(task,task.b));if(!positive(minimum))throw Error('Invalid task '+g+'/'+e);}
+function finish(){const r=rec(currentId());if(!recorded){r.completed++;recorded=true;}const independent=hints===0&&demo===0;r.best=r.best===null?moves:Math.min(r.best,moves);if(independent)r.bestIndependent=r.bestIndependent===null?moves:Math.min(r.bestIndependent,moves);r.rank=Math.max(r.rank,independent?(moves===minimum?3:2):1);}
+function validRecord(r){return r&&nonneg(r.attempts)&&nonneg(r.completed)&&r.completed<=r.attempts&&nonneg(r.rank)&&r.rank<=3&&(r.best===null||positive(r.best))&&(r.bestIndependent===null||positive(r.bestIndependent))&&(r.rank===0?r.completed===0&&r.best===null&&r.bestIndependent===null:r.completed>0&&positive(r.best))&&(r.rank>=2?positive(r.bestIndependent):r.bestIndependent===null)&&(r.bestIndependent===null||r.best<=r.bestIndependent);}
+function sameBoard(a,c){return Array.isArray(a)&&a.length===16&&a.every((n,i)=>n===c[i]);}
+function validPath(a){if(!a||!Array.isArray(a.h)||!nonneg(a.moves)||a.moves<a.h.length||(a.moves-a.h.length)%2||!nonneg(a.hints)||!nonneg(a.demo)||a.demo>a.moves||typeof a.show!=='boolean'||typeof a.recorded!=='boolean')return false;let prev=task.b;for(const next of [...a.h.slice(1),a.b]){if(!a.h.length)break;const z=prev.indexOf(0);if(!Array.isArray(next)||next.length!==16)return false;const k=next.indexOf(0);if(!adj[z].includes(k)||task.lock.includes(k))return false;const expected=prev.slice();[expected[z],expected[k]]=[expected[k],expected[z]];if(!sameBoard(next,expected))return false;prev=next;}if(a.h.length?!sameBoard(a.h[0],task.b):!sameBoard(a.b,task.b))return false;const r=dist.get(key(task,a.b));return nonneg(r)&&(!a.show||r>0)&&(!a.recorded||records[a.id]?.completed>0)&&(r!==0||a.recorded);}
+function restore(){let raw;try{raw=localStorage.getItem(storageKey);}catch{storageOK=false;notice('Сохранение недоступно.');return false;}if(raw===null)return false;try{const data=JSON.parse(raw);if(data.version!==1||!data.records||typeof data.records!=='object')throw Error('Version');const clean={};for(const id of ids.flat()){if(Object.prototype.hasOwnProperty.call(data.records,id)){if(!validRecord(data.records[id]))throw Error('Record');clean[id]=data.records[id];}}records=clean;const a=data.active,g=ids.findIndex(group=>group.includes(a?.id));if(g<0)throw Error('Exercise');const e=ids[g].indexOf(a.id);prepare(g,e);if(!records[a.id]?.attempts||!validPath(a))throw Error('Path');b=a.b.slice();h=a.h.map(x=>x.slice());hints=a.hints;demo=a.demo;show=a.show;moves=a.moves;recorded=a.recorded;render();return true;}catch{notice('Не удалось восстановить текущее упражнение. Начата новая попытка.');return false;}}
+
+function makeDist(t){const lock=new Set(t.lock),tracked=t.targets.filter(([n])=>n!==0),blank=t.targets.find(([n])=>n===0),positions=tracked.map(([,p])=>p),active=solved.map((_,i)=>i).filter(i=>!lock.has(i));const d=new Map(),q=[];for(const z of active){if(positions.includes(z)||(blank&&z!==blank[1]))continue;const a=[z,...positions];d.set(a.join(','),0);q.push(a);}for(let p=0;p<q.length;p++){const a=q[p],z=a[0],v=d.get(a.join(','));for(const k of adj[z]){if(lock.has(k))continue;const n=[k,...a.slice(1).map(x=>x===k?z:x)],key=n.join(',');if(!d.has(key)){d.set(key,v+1);q.push(n);}}}return d;}
+const key=(t,b)=>[b.indexOf(0),...t.targets.filter(([n])=>n!==0).map(([n])=>b.indexOf(n))].join(',');
+const remaining=()=>dist.get(key(task,b));
+const swap=p=>{const n=b.slice(),z=n.indexOf(0);[n[z],n[p]]=[n[p],n[z]];return n;};
+const legal=()=>adj[b.indexOf(0)].filter(p=>!task.lock.includes(p));
+const best=()=>legal().find(p=>dist.get(key(task,swap(p)))===remaining()-1);
+function options(node,items){node.replaceChildren(...items.map((s,i)=>new Option(s,i)));}
+function start(g,e){prepare(g,e);b=task.b.slice();h=[];hints=0;demo=0;show=false;moves=0;recorded=false;rec(currentId()).attempts++;render();}
+function move(p,demonstrated=false){if(remaining()===0||!legal().includes(p))return;h.push(b.slice());moves++;if(demonstrated)demo++;b=swap(p);show=false;if(remaining()===0)finish();render();}
+function render(){const r=remaining(),finished=r===0,allowed=legal(),bp=best();el('title').textContent=task.name;el('goal').textContent=task.goal;el('tip').textContent=groups[gi].tip;el('count').textContent=moves;el('minimum').textContent=minimum;el('remaining').textContent=r;el('board').replaceChildren();b.forEach((n,p)=>{const t=document.createElement('button');t.className='tile';const fixed=task.lock.includes(p),target=task.targets.find(([v])=>v===n),goal=task.targets.find(([,v])=>v===p);if(fixed)t.classList.add('lock');else if(n===0)t.classList.add('empty');else if(target)t.classList.add(target[1]===p?'correct':'target');if(show&&bp===p)t.classList.add('hint');t.disabled=finished||!allowed.includes(p);t.dataset.pos=p;t.setAttribute('aria-label',(n?'Плитка '+n:'Пустая клетка')+(fixed?', зафиксирована':''));const num=document.createElement('span');num.textContent=n||'';t.append(num);if(goal){const s=document.createElement('span');s.className='goal';s.textContent='Цель: '+(goal[0]||'пусто');t.append(s);}if(!t.disabled){const s=document.createElement('i');s.className='legal';t.append(s);}t.onclick=()=>move(p);el('board').append(t);});el('status').className=finished?'success':'';el('status').textContent=finished?(hints||demo?'Учебная цель достигнута с помощью':moves===minimum?'Самостоятельное оптимальное решение':'Учебная цель достигнута самостоятельно'):'Выбери плитку для перемещения';el('info').textContent=`Лишних ходов: ${moves+r-minimum} · Подсказок: ${hints} · Показано ходов: ${demo}`;el('hintText').textContent=show&&!finished?'Оптимальный ход: плитка '+b[bp]:'';el('undo').disabled=!h.length;el('hint').disabled=finished||show;el('step').disabled=finished;const all=ids.flat(),passed=all.filter(id=>rank(id)>0).length,independent=all.filter(id=>rank(id)>=2).length,optimal=all.filter(id=>rank(id)===3).length;el('progress').textContent=`Пройдено ${passed} / ${total}`;el('summary').textContent=`Самостоятельно: ${independent} / ${total} · Оптимально самостоятельно: ${optimal} / ${total}`;const rcd=rec(currentId());el('record').textContent=`${labels[rcd.rank]} · Попыток: ${rcd.attempts} · Лучший результат: ${rcd.best??'—'} · Лучший без помощи: ${rcd.bestIndependent??'—'}`;refreshOptions();saveProgress();}
+options(el('skill'),groups.map(g=>g.name));el('skill').onchange=()=>start(+el('skill').value,0);el('exercise').onchange=()=>start(gi,+el('exercise').value);el('undo').onclick=()=>{if(h.length){b=h.pop();moves++;show=false;render();}};el('reset').onclick=()=>start(gi,ei);el('hint').onclick=()=>{if(!show&&remaining()>0){show=true;hints++;render();}};el('step').onclick=()=>{const p=best();if(p!==undefined)move(p,true);};el('next').onclick=()=>{if(ei+1<groups[gi].tasks.length)start(gi,ei+1);else start((gi+1)%groups.length,0);};el('clearProgress').onclick=()=>{if(confirm('Удалить все результаты тренировок и начать заново?')){records={};try{localStorage.removeItem(storageKey);storageOK=true;notice('');}catch{storageOK=false;notice('Сохранение недоступно.');}start(0,0);}};if(!restore())start(0,0);
+</script></body></html>

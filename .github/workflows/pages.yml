@@ -13,6 +13,24 @@ concurrency:
   group: game15-pages
   cancel-in-progress: false
 jobs:
+  tag-022:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Record the original stable commit without moving existing tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=500d907391b9ef50a7b03f360b2b535cd76ee440
+          api="repos/$GITHUB_REPOSITORY/git"
+          if ! gh api "$api/ref/tags/v0.2.2" --silent 2>/dev/null; then
+            gh api --method POST "$api/refs" -f ref=refs/tags/v0.2.2 -f sha="$sha" --silent
+          fi
+          test "$(gh api "$api/ref/tags/v0.2.2" --jq .object.sha)" = "$sha"
   package:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -41,6 +59,14 @@ jobs:
             test -f solver.html && test ! -L solver.html
             cp solver.html public/
           fi
+          # Keep the frozen archive available even without a retained Preview.
+          archive=archive/0.2.2
+          test -d "$archive" && test ! -L archive && test ! -L "$archive"
+          mkdir -p "public/$archive"
+          for name in index.html solver.html trainer.html moon.webp; do
+            test -f "$archive/$name" && test ! -L "$archive/$name"
+            cp "$archive/$name" "public/$archive/"
+          done
           if [[ -z "$RUN_ID" ]]; then
             develop_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha 2>/dev/null || true)"
             if [[ -n "$develop_sha" ]]; then
