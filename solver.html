@@ -6,6 +6,22 @@
 <title>Пятнадцать · Решатель задач</title>
 <meta name="theme-color" content="#faf9f4">
 <script>
+// Follow the last interaction, including focus restored when a dialog closes.
+(() => {
+  const root = document.documentElement;
+  const showFocus = () => root.removeAttribute('data-pointer');
+  addEventListener('pointerdown', event => {
+    if (event.pointerType) root.setAttribute('data-pointer', '');
+  }, true);
+  addEventListener('keydown', event => {
+    if (event.key.startsWith('Arrow') ||
+        ['Tab','Enter',' ','Escape','Home','End','PageUp','PageDown'].includes(event.key)) showFocus();
+  }, true);
+  // Assistive technology may activate a control without sending a key or pointer event.
+  addEventListener('click', event => {
+    if (event.isTrusted && event.detail === 0 && !event.pointerType) showFocus();
+  }, true);
+})();
   // Apply the game's preference before the first paint, even on a direct link.
   function readTheme() {
     let choice;
@@ -64,7 +80,9 @@
   button { min-height:44px; padding:0; font-weight:600; background:var(--key) }
   button:disabled { cursor:default; opacity:.4 }
   button:active:enabled { filter:brightness(.88) }
-  :is(a,button,textarea):focus-visible { outline:2px solid var(--action); outline-offset:2px }
+  :is(a,button,textarea):focus { outline:2px solid var(--action); outline-offset:2px }
+  :root[data-pointer] :is(a,button,textarea):focus { outline:none }
+  nav button:focus { position:relative; z-index:1 }
   svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.75; fill:none; flex:none }
   .top,.top a,.top p,.reading,#replace { display:flex; align-items:center; gap:6px }
   .top,.reading { justify-content:space-between }
@@ -409,7 +427,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </nav>
   </section>
   <button id="replace" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h19l-5-5M22 17H3l5 5"/></svg>Заменить задачу</button>
-  <footer>Версия 0.3.0-rc.11</footer>
+  <footer>Версия 0.3.0-rc.12</footer>
 </main>
 <script>
   "use strict";
@@ -528,9 +546,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
     const ending = total % 100 >= 11 && total % 100 <= 14 ? "ходов" : total % 10 === 1 ? "ход" : total % 10 >= 2 && total % 10 <= 4 ? "хода" : "ходов";
     updateMeter(ending);
+    const focused = document.activeElement;
     get("play").disabled = total === 0;
     get("first").disabled = get("prev").disabled = step === 0;
     get("next").disabled = get("last").disabled = step === total;
+    if (total && focused?.disabled && get("replay").contains(focused) &&
+        !document.documentElement.hasAttribute('data-pointer')) {
+      get("play").focus({preventScroll:true});
+    }
     get("play-glyph").setAttribute("d", playing ? "M7 5h3v14H7z M14 5h3v14h-3z" : "M8 5l12 7-12 7z");
     get("play").setAttribute("aria-label", playing ? "Пауза" : total && step === total ? "Повторить сначала" : "Воспроизвести");
     drawMoon();
@@ -784,7 +807,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       history.replaceState(null, "", "#task=" + board.join(","));
       get("task-input").value = "";
       showTask(board);
-      if (!get("search-box").hidden) get("solve").focus({preventScroll:true});
+      const action = get("search-box").hidden ? "replace" : "solve";
+      get(action).focus({preventScroll:true});
     } catch (e) {
       showTask(null, e.message);
       get("task-input").hidden = false;

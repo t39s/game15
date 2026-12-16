@@ -6,6 +6,22 @@
 <title>Пятнадцать · Тренажёр навыков</title>
 <meta name="theme-color" content="#faf9f4">
 <script>
+// Follow the last interaction, including focus restored when a dialog closes.
+(() => {
+  const root = document.documentElement;
+  const showFocus = () => root.removeAttribute('data-pointer');
+  addEventListener('pointerdown', event => {
+    if (event.pointerType) root.setAttribute('data-pointer', '');
+  }, true);
+  addEventListener('keydown', event => {
+    if (event.key.startsWith('Arrow') ||
+        ['Tab','Enter',' ','Escape','Home','End','PageUp','PageDown'].includes(event.key)) showFocus();
+  }, true);
+  // Assistive technology may activate a control without sending a key or pointer event.
+  addEventListener('click', event => {
+    if (event.isTrusted && event.detail === 0 && !event.pointerType) showFocus();
+  }, true);
+})();
   // Apply the game's preference before the first paint, even on a direct link.
   function readTheme() {
     let choice;
@@ -59,7 +75,7 @@ a,button,summary,select { color:inherit; touch-action:manipulation; cursor:point
 button,select { font:inherit; padding:0; margin:0; border:0; background:none; appearance:none; -webkit-appearance:none }
 button:disabled { cursor:default; opacity:1; -webkit-text-fill-color:currentColor }
 button:active:enabled { filter:brightness(.86) }
-:is(a,button,summary):focus-visible,.picker:focus-within { outline:2px solid var(--heading); outline-offset:2px }
+:is(a,button,summary):focus,.picker:focus-within { outline:2px solid var(--heading); outline-offset:2px }
 svg { width:20px; height:20px; stroke:currentColor; stroke-width:1.75; stroke-linejoin:round; fill:none; flex:none }
 .symbols { width:0; height:0; position:absolute; pointer-events:none }
 .sr-only,#status:not(.success) {
@@ -109,7 +125,9 @@ h1 { font-size:clamp(23px,7vw,32px); font-weight:625; line-height:1.13; letter-s
 .goal { font-size:clamp(10px,3.45cqw,14px); font-weight:700; letter-spacing:0 }
 .tile:has(.marker) .goal { left:6%; right:auto }
 .tile.hint .marker:not(.direction) { top:auto; bottom:6%; left:6%; right:auto }
-.tile:focus-visible { z-index:1; outline:3px solid currentColor; outline-offset:-4px }
+.tile:focus { z-index:1; outline:2px solid currentColor; outline-offset:-3px }
+:root[data-pointer] :is(a,button,summary):focus,
+:root[data-pointer] .picker:focus-within { outline:none }
 .stats { margin-top:calc(3px + .5 * var(--gap)); min-height:38px; font-weight:520; font-size:13px; letter-spacing:-.02em }
 .stats dd { font-weight:660; font-size:18px }
 .controls { display:grid; grid-template-columns:1fr 1.28fr 44px 44px; gap:5px; margin-top:calc(3px + .68 * var(--gap)) }
@@ -425,7 +443,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <p class="muted">Минимум — точное число ходов до учебной цели с учётом зафиксированных клеток. «Осталось» показывает минимум из текущей позиции.</p>
   </details>
   <button class="action" id="next" aria-label="Следующее упражнение"><span class="full-label">Следующее упражнение</span><span class="short-label">Далее →</span></button>
-  <footer class="version">Версия 0.3.0-rc.11</footer>
+  <footer class="version">Версия 0.3.0-rc.12</footer>
 </main>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
@@ -569,6 +587,8 @@ function drawTile(n,p,allowed,finished,cue){
 }
 
 function render(){
+  const focused=document.activeElement;
+  const previousBlank=el('board').querySelector('.empty')?.dataset.pos;
   const r=remaining(),finished=r===0,allowed=legal();
   const cue=show&&!finished?best():undefined;
   el('skill-name').textContent=groups[gi].name;
@@ -605,6 +625,17 @@ function render(){
   el('demoCount').textContent=demo;
   refreshOptions();
   saveProgress();
+  // Rendering replaces every tile and can disable or move the active action.
+  if (!document.documentElement.hasAttribute('data-pointer')) {
+    let target;
+    if (focused?.classList.contains('tile')) {
+      target=finished ? el('next') : el('board').children[previousBlank];
+    } else if (focused===el('hint') && show) target=el('board').querySelector('.hint');
+    else if (focused===el('step') && finished) target=el('next');
+    else if (focused===el('undo') && !h.length) target=el('reset');
+    else if (focused===el('next')) target=el('exercise');
+    target?.focus({preventScroll:true});
+  }
 }
 function openExercise(g,e){
   start(g,e);
