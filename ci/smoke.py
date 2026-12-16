@@ -15,6 +15,127 @@ hard = "0,12,14,13,15,11,9,10,3,7,6,2,4,8,5,1"
 def board(page, selector):
     return [int(value or "0") for value in page.locator(selector).all_text_contents()]
 
+def check_inputs(browser, url):
+    """Test actual focus after a dialog closes, including WebKit's programmatic focus."""
+    ctx = browser.new_context(viewport={"width":375,"height":670}, is_mobile=True,
+                              has_touch=True, reduced_motion="reduce")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(url + "/")
+
+    def ring(selector, visible, wrapper=None):
+        target = page.locator(selector)
+        expect(target).to_be_focused()
+        style = (page.locator(wrapper) if wrapper else target).evaluate(
+            "el => getComputedStyle(el).outlineStyle")
+        assert (style not in ("none", "hidden")) == visible, (theme, selector, style)
+
+    for theme in ("poster", "study", "tuning", "halo"):
+        page.evaluate("theme => localStorage.setItem('game15.theme.v1', theme)", theme)
+        page.goto(url + "/")
+        for action in (page.tap, page.click):
+            action("#new")
+            ring("#no", False)
+            action("#no")
+            ring("#new", False)
+            page.keyboard.press("Enter")
+            ring("#no", True)
+            page.keyboard.press("Enter")
+            ring("#new", True)
+        if theme in ("poster", "study"):
+            assert page.locator("#new").evaluate("el => parseFloat(getComputedStyle(el).outlineOffset) >= 0")
+        # A pen changes the modality even while the button keeps focus.
+        page.locator("#new").dispatch_event("pointerdown", {"pointerType":"pen"})
+        ring("#new", False)
+        page.keyboard.press("Tab")
+        page.keyboard.press("Shift+Tab")
+        ring("#new", True)
+        page.tap("#help")
+        ring("#show-rules", False)
+        page.tap("#show-rules")
+        ring("#rules .ok", False)
+        page.keyboard.press("Escape")
+        ring("#help", True)
+        page.keyboard.press("Enter")
+        ring("#show-rules", True)
+        page.tap("#show-themes")
+        ring("#themes .menu-close", False)
+        page.keyboard.press("Tab")
+        ring("#themes .choice:first-child", True)
+        page.keyboard.press("Escape")
+        ring("#help", True)
+
+        page.goto(url + "/solver.html#task=" + one)
+        page.tap("#solve")
+        expect(page.locator("#play")).to_be_visible(timeout=10000)
+        ring("#play", False)
+        page.keyboard.press("Tab")
+        ring("#next", True)
+        page.keyboard.press("Enter")
+        expect(page.locator("#next")).to_be_disabled()
+        ring("#play", True)
+        page.click("#replace")
+        ring("#paste", False)
+
+        page.goto(url + "/trainer.html")
+        page.tap("#reset")
+        page.locator("#skill").focus()
+        ring("#skill", False, ".picker:has(#skill)")
+        page.keyboard.press("Tab")
+        ring("#exercise", True, ".picker:has(#exercise)")
+        page.keyboard.press("Tab")
+        ring("#board .tile:focus", True)
+        page.keyboard.press("Enter")
+        expect(page.locator("#count")).to_have_text("1")
+        ring("#board .tile:focus", True)
+        page.tap("#progressDetails summary")
+        page.locator("#progressDetails summary").focus()
+        ring("#progressDetails summary", False)
+        page.keyboard.press("Enter")
+        ring("#progressDetails summary", True)
+    assert not errors, errors
+    ctx.close()
+
+def check_upgrade(browser, url):
+    # Captured from 0.2.2 after a game move, a completed exercise and a
+    # second attempt with a demonstration, undo history and an open hint.
+    game = {"version":1, "board":[7,12,0,5,11,15,9,2,6,13,8,3,1,14,4,10], "openingDistance":43}
+    skills = {
+        "version":1,
+        "records":{
+            "blank-left":{"attempts":1,"completed":1,"best":4,"bestIndependent":None,"rank":1},
+            "blank-edge":{"attempts":1,"completed":0,"best":None,"bestIndependent":None,"rank":0},
+        },
+        "active":{
+            "id":"blank-edge", "b":[4,2,1,3,0,5,6,7,8,9,10,11,12,13,14,15],
+            "h":[[0,2,1,3,4,5,6,7,8,9,10,11,12,13,14,15]],
+            "hints":1,"demo":2,"show":True,"moves":3,"recorded":False,
+        },
+    }
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    page.goto(url + "/")
+    saved = {"game15.lunar.v1":game, "game15.skills.v1":skills}
+    page.evaluate("""saved => {
+        for (const [k,v] of Object.entries(saved)) localStorage.setItem(k, JSON.stringify(v));
+    }""", saved)
+    page.reload()
+    assert board(page, "#grid > *") == game["board"]
+    page.goto(url + "/trainer.html")
+    for _ in range(2):
+        expect(page.locator("#progress")).to_have_text("1 / 17")
+        expect(page.locator("#count")).to_have_text("3")
+        expect(page.locator("#board .hint")).to_have_count(1)
+        assert board(page, "#board .tile > span:first-child") == skills["active"]["b"]
+        for key, value in saved.items():
+            assert page.evaluate("key => JSON.parse(localStorage.getItem(key))", key) == value
+        page.reload()
+    page.click("#undo")
+    assert board(page, "#board .tile > span:first-child") == skills["active"]["h"][0]
+    ctx.close()
+
+
 with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=root)) as server:
     Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -26,7 +147,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0-rc.11"
+            release = "Версия 0.3.0-rc.12"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -475,6 +596,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             moon_page.tap("#yes")
             assert board(moon_page, "#grid > *") != restarted
             moon_ctx.close()
+            check_inputs(browser, url)
+            check_upgrade(browser, url)
             assert not errors, errors
             browser.close()
     finally:
