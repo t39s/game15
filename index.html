@@ -548,7 +548,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  <div class="art" aria-hidden="true"></div>
  <div id="grid" class="board" role="group" aria-label="Игровое поле 4 на 4"></div>
  <button class="new" id="new"><svg class="reset" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6a9 9 0 1 1-2 10M6 1v6h6"/></svg>Новая игра<svg class="arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3l9 9-9 9"/></svg><span class="tri"></span></button>
- <footer class="game-version ver"><small>Версия 0.3.0</small></footer>
+ <footer class="game-version ver"><small>Версия 0.3.1-rc.1</small></footer>
 </main>
 </div>
 <p id="notice" role="status"></p>
@@ -970,8 +970,37 @@ restart.onclick=()=>same(board,goal)?start():openWindow(ask,restart);
 $('#show-themes').onclick=()=>{menu.close();openWindow(themes,help)};
 $('#no').onclick=()=>ask.close();
 $('#yes').onclick=()=>{ask.close();start()};
+// A task link is a one-shot import; refreshing resumes the saved game.
+function importTask(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ const values=params.getAll('task');
+ if(!values.length)return '';
+ const raw=values[0];
+ const tokens=raw.length<=200?raw.split(','):[];
+ const candidate=tokens.map(Number);
+ // Consume only task, retaining unrelated fragment parameters (including Telegram).
+ params.delete('task');
+ const rest=params.toString();
+ history.replaceState(history.state,'',location.pathname+location.search+(rest?'#'+rest:''));
+ if(values.length!==1||tokens.length!==16||tokens.some(n=>!/^(?:[0-9]|1[0-5])$/.test(n))||!valid(candidate)){
+  return 'Некорректная или нерешаемая задача. Текущая партия не изменена.';
+ }
+ if(board&&!same(board,candidate)&&!window.confirm('Начать переданную задачу? Текущая партия будет потеряна.'))return '';
+ animation?.finish();animation=null;
+ board=candidate;
+ openingDistance=Math.max(1,distanceToGoal(board));
+ save();draw(true);
+ title.textContent=same(board,goal)?'Готово!':'Пятнадцать';
+ return '';
+}
 board=load();
+const importError=importTask();
 if(board){draw(true);if(same(board,goal))title.textContent='Готово!'}else start();
+if(importError)notice.textContent=importError;
+addEventListener('hashchange',()=>{
+ const error=importTask();
+ if(error)notice.textContent=error;
+});
 function connectTelegram(){
  const app=window.Telegram?.WebApp;
  if(!app)return;
