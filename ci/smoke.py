@@ -97,6 +97,49 @@ def check_inputs(browser, url):
     assert not errors, errors
     ctx.close()
 
+def check_game_task(browser, url):
+    ctx = browser.new_context(viewport={"width":375,"height":667}, is_mobile=True,
+                              has_touch=True, reduced_motion="reduce")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(url + "/")
+    key = "game15.lunar.v1"
+    initial = list(map(int, one.split(",")))
+    solved = [*range(1,16),0]
+    for theme in ("poster", "study", "tuning", "halo"):
+        page.evaluate("theme => localStorage.setItem('game15.theme.v1', theme)", theme)
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.goto(url + "/?test=" + theme + "#task=" + one)
+        assert board(page, "#grid > *") == initial
+        assert page.evaluate("key => JSON.parse(localStorage.getItem(key)).openingDistance", key) == 1
+        assert page.evaluate("location.hash") == ""
+        assert page.evaluate("phase") == 0
+        expect(page.locator("#moon")).to_be_visible()
+        page.tap("#grid .n15")
+        expect(page.locator("h1")).to_have_text("Готово!")
+        assert page.evaluate("phase") == 1
+        page.reload()
+        assert board(page, "#grid > *") == solved
+    saved = page.evaluate("key => localStorage.getItem(key)", key)
+    for task in (unsolvable, one.replace("14,0","13,0"), "1,2", "", one + "&task=" + one):
+        page.goto(url + "/?invalid=1#task=" + task)
+        expect(page.locator("#notice")).to_contain_text("Некорректная")
+        assert board(page, "#grid > *") == solved
+        assert page.evaluate("key => localStorage.getItem(key)", key) == saved
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.goto(url + "/?cancel=1#task=" + one)
+    assert board(page, "#grid > *") == solved
+    assert page.evaluate("key => localStorage.getItem(key)", key) == saved
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.evaluate("task => location.hash = 'task=' + task", one)
+    expect(page.locator("#grid .hole")).to_have_count(1)
+    page.wait_for_function("() => location.hash === ''")
+    assert board(page, "#grid > *") == initial
+    assert not errors, errors
+    ctx.close()
+
+
 def check_upgrade(browser, url):
     # Captured from 0.2.2 after a game move, a completed exercise and a
     # second attempt with a demonstration, undo history and an open hint.
@@ -147,7 +190,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             page.on("pageerror", lambda error: errors.append(str(error)))
             url = f"http://127.0.0.1:{server.server_port}"
             assert page.goto(url + "/").ok
-            release = "Версия 0.3.0"
+            release = "Версия 0.3.1-rc.1"
             expect(page.locator("main footer")).to_have_text(release)
             expect(page.locator("main footer")).to_be_visible()
             assert page.locator("main footer").bounding_box()["y"] < 667
@@ -598,6 +641,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             moon_ctx.close()
             check_inputs(browser, url)
             check_upgrade(browser, url)
+            check_game_task(browser, url)
             assert not errors, errors
             browser.close()
     finally:
