@@ -203,7 +203,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
             m.get_by_role("button", name="Правила игры").tap()
             rules = page.get_by_role("dialog", name="Правила игры")
             expect(rules).to_be_visible()
-            expect(rules.get_by_text("12, 15 декабря 2026.", exact=False)).to_be_visible()
+            expect(rules.locator("#moon-created")).to_have_text("Создано ChatGPT 6.3 Astra. 12, 15 и 16 декабря 2026.")
             expect(rules.get_by_role("link", name="Тренажёр навыков")).to_have_count(0)
             rules.get_by_role("button", name="OK").tap()
             # A theme change must not restart the game or reset lunar progress.
